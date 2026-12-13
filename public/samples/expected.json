@@ -1,0 +1,9 @@
+{
+  "01-cafe-bengaluru-inr.jpg": { "merchant": "filter", "date": "2026-12-02", "total": "672.00", "currency": "INR", "tax": "32.00" },
+  "02-baeckerei-berlin-eur.jpg": { "merchant": "morgenrot", "date": "2026-11-28", "total": "11.70", "currency": "EUR", "tax": "0.77" },
+  "03-konbini-tokyo-jpy.jpg": { "merchant": "サクラマート", "date": "2026-12-05", "total": "632", "currency": "JPY", "tax": "52" },
+  "04-cloud-invoice-usd.pdf": { "merchant": "nimbus", "date": "2026-12-01", "total": "39.50", "currency": "USD", "tax": null },
+  "05-bistro-mismatch-inr.jpg": { "merchant": "saffron", "date": "2026-12-09", "total": "1097.50", "currency": "INR", "tax": "47.50", "expectFlag": "mismatch" },
+  "06-taxi-blurry.jpg": { "merchant": null, "date": null, "total": null, "currency": null, "tax": null, "expectFlag": "unreadable" },
+  "07-cafe-bengaluru-duplicate.jpg": { "merchant": "filter", "date": "2026-12-02", "total": "672.00", "currency": "INR", "tax": "32.00" }
+}
