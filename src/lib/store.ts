@@ -150,7 +150,7 @@ export function useStore() {
           return;
         }
 
-        const message = body?.error ?? `The server answered with HTTP ${res.status}.`;
+        const message = body?.error ?? (res.status === 413 ? "That file is too large for the server. The limit is 4 MB." : `The server answered with HTTP ${res.status}.`);
         const retryable = res.status === 503 || res.status === 429;
         if (!retryable || attempt === 3) throw new Error(message);
         const wait = Math.min(Number(res.headers.get("retry-after") ?? 0) * 1000 || 1500 * attempt, 20_000);

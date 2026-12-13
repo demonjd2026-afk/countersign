@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-6ee7c0.svg)](LICENSE)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-10143a)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-948fff)
-![Tests](https://img.shields.io/badge/unit%20tests-49%20passing-6ee7c0)
+![Tests](https://img.shields.io/badge/unit%20tests-52%20passing-6ee7c0)
 
 [![Countersign](docs/hero.png)](LIVE_URL_HERE)
 
@@ -120,7 +120,7 @@ npm run dev                    # http://localhost:3000
 | `LLM_ORDER` | no | Provider order, default `claude,gemini` |
 
 ```bash
-npm test          # 49 unit tests over the money, check, duplicate, ledger and query logic
+npm test          # 52 unit tests over the money, check, duplicate, ledger and query logic
 npm run typecheck
 npm run eval      # field accuracy on the samples, against a running app and a real key
 ```

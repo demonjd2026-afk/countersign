@@ -1,4 +1,4 @@
-import { isAmount, isCurrency, minorToDecimal, parseDecimal, toMinor } from "./money";
+import { CURRENCIES, isAmount, isCurrency, minorToDecimal, parseDecimal, toMinor } from "./money";
 import type { Extraction, Field, Fields, LineItem, TraceStep } from "./schema";
 
 /**
@@ -249,7 +249,11 @@ export function checkArithmetic(fields: Fields, lineItems: LineItem[]): Arithmet
   for (const li of priced) sum += toMinor(li.amount!, currency) ?? 0n;
   const tax = fields.tax.value ? (toMinor(fields.tax.value, currency) ?? 0n) : 0n;
   // Receipts print tax either inside the line prices or on top of them; both are legitimate.
-  const matches = sum === total || sum + tax === total;
+  // Cash totals are often rounded to the nearest 5 or 10 minor units (Malaysia, Switzerland,
+  // Canada), so a gap that small is rounding, not a discrepancy.
+  const ROUNDING = currency in CURRENCIES && CURRENCIES[currency]!.exp >= 2 ? 5n : 0n;
+  const near = (a: bigint, b: bigint) => (a > b ? a - b : b - a) <= ROUNDING;
+  const matches = near(sum, total) || near(sum + tax, total);
   // Report the gap under whichever reading (tax inside or on top) comes closest.
   const abs = (v: bigint) => (v < 0n ? -v : v);
   const diff = abs(total - sum - tax) < abs(total - sum) ? total - sum - tax : total - sum;

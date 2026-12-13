@@ -189,8 +189,8 @@ export function Workbench() {
           )}
 
           <section className="@container overflow-hidden rounded-2xl border border-line glass" aria-label="Receipts">
-            <div className="hidden grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] gap-4 border-b border-line px-5 py-3 text-xs text-muted @3xl:grid">
-              <span /><span>Merchant</span><span>Date</span><span>Category</span><span className="text-right">As printed</span><span className="text-right">In {currency}</span>
+            <div className="hidden @xl:grid-cols-[1.5rem_minmax(0,2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.2fr)] @3xl:grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] gap-4 border-b border-line px-5 py-3 text-xs text-muted @xl:grid">
+              <span /><span>Merchant</span><span>Date</span><span className="hidden @3xl:block">Category</span><span className="text-right">As printed</span><span className="text-right">In {currency}</span>
             </div>
             <ul>
               <AnimatePresence initial={false}>
@@ -200,16 +200,16 @@ export function Workbench() {
                   const active = selected === r.id;
                   return (
                     <motion.li key={r.id} layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="border-b border-line/60 last:border-0">
-                      <button onClick={() => (active ? setSelected(null) : open(r.id))} aria-expanded={active} className={`relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 overflow-hidden px-5 py-3 text-left text-sm hover:bg-raised/60 @3xl:grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] ${active ? "bg-raised" : ""}`}>
+                      <button onClick={() => (active ? setSelected(null) : open(r.id))} aria-expanded={active} className={`relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 overflow-hidden px-5 py-3 text-left text-sm hover:bg-raised/60 @xl:grid-cols-[1.5rem_minmax(0,2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.2fr)] @3xl:grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] ${active ? "bg-raised" : ""}`}>
                         {r.status === "reading" && <span className="scan pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-iris/20 to-transparent" aria-hidden />}
                         <StatusDot row={row} />
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{f?.merchant.value ?? r.fileName}</span>
                           <span className={`block truncate text-xs ${row.flags.some((x) => x.severity === "block") || r.status === "error" ? "text-rose" : row.flags.length ? "text-amber" : "text-muted"}`}>{statusText(row)}</span>
                         </span>
-                        <span className="num hidden text-muted @3xl:block">{f?.date.value ?? ""}</span>
+                        <span className="num hidden text-muted @xl:block">{f?.date.value ?? ""}</span>
                         <span className="hidden truncate text-muted @3xl:block">{f?.category.value ?? ""}</span>
-                        <span className="num hidden text-right text-muted @3xl:block">{row.originalMinor !== null && f?.currency.value ? formatMinor(row.originalMinor, f.currency.value) : ""}</span>
+                        <span className="num hidden text-right text-muted @xl:block">{row.originalMinor !== null && f?.currency.value ? formatMinor(row.originalMinor, f.currency.value) : ""}</span>
                         <span className={`num text-right font-semibold ${row.counted ? "" : "text-muted line-through decoration-rose/70"}`}>{row.convertedMinor !== null ? formatMinor(row.convertedMinor, currency, false) : ""}</span>
                       </button>
                     </motion.li>

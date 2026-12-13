@@ -333,3 +333,18 @@ describe("splitting costs", () => {
     expect(s.transfers.every((t) => t.to === "Asha" || t.to === "Ravi")).toBe(true);
   });
 });
+
+describe("cash rounding and discounts", () => {
+  it("treats a gap of a few minor units as rounding, not a mismatch", () => {
+    const r = receipt(extraction({ total: read("33.90", "RM 33.90"), currency: read("MYR", "RM"), tax: read(null), line_items: [{ description: "a", amount: "33.92", restricted: null }] }));
+    expect(deriveLedger([r], {}, { ...settings, reportCurrency: "MYR" }, TODAY).rows[0]!.flags.some((f) => f.code === "mismatch")).toBe(false);
+  });
+  it("adds discount lines with their sign", () => {
+    const r = receipt(extraction({ total: read("60.30", "RM 60.30"), currency: read("MYR", "RM"), tax: read(null), line_items: [{ description: "vase", amount: "55.90", restricted: null }, { description: "frame", amount: "10.00", restricted: null }, { description: "discount 10%", amount: "-5.59", restricted: null }, { description: "rounding", amount: "-0.01", restricted: null }] }));
+    expect(deriveLedger([r], {}, { ...settings, reportCurrency: "MYR" }, TODAY).rows[0]!.flags.some((f) => f.code === "mismatch")).toBe(false);
+  });
+  it("still flags a real discrepancy", () => {
+    const r = receipt(extraction({ total: read("700.00", "700.00"), tax: read(null) }));
+    expect(deriveLedger([r], {}, settings, TODAY).rows[0]!.flags.some((f) => f.code === "mismatch")).toBe(true);
+  });
+});
