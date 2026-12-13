@@ -1,18 +1,41 @@
+<div align="center">
+
 # Countersign
 
 **Zero-guess expense reports.** The AI reads the receipt. Code signs off on every number.
 
+[![Live app](https://img.shields.io/badge/Live%20app-countersign--pi.vercel.app-6ee7c0?style=for-the-badge)](https://countersign-pi.vercel.app/)
+[![Demo video](https://img.shields.io/badge/Demo%20video-YouTube-ff0033?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/FpxF3PRTHVc)
+
 [![CI](https://github.com/demonjd2026-afk/countersign/actions/workflows/ci.yml/badge.svg)](https://github.com/demonjd2026-afk/countersign/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6ee7c0.svg)](LICENSE)
-![Next.js 16](https://img.shields.io/badge/Next.js-16-10143a)
-![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-948fff)
-![Tests](https://img.shields.io/badge/unit%20tests-52%20passing-6ee7c0)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-10143a?logo=nextdotjs)
+![React 19](https://img.shields.io/badge/React-19-10143a?logo=react)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-948fff?logo=typescript&logoColor=white)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4-10143a?logo=tailwindcss)
+![Unit tests](https://img.shields.io/badge/unit%20tests-52%20passing-6ee7c0)
+![Hackathon](https://img.shields.io/badge/Edvinci%20AI%20Hackathon%202026-PS--02%20AI%20for%20work-948fff)
 
-[![Countersign](docs/hero.png)](https://countersign-pi.vercel.app)
+[![Watch the Countersign demo on YouTube](docs/thumbnail.jpg)](https://youtu.be/FpxF3PRTHVc)
 
-**Live app:** https://countersign-pi.vercel.app · **Demo video:** DEMO_URL_HERE
+**[Open the live app](https://countersign-pi.vercel.app/)** &nbsp;|&nbsp; **[Watch the 2-minute demo](https://youtu.be/FpxF3PRTHVc)**
+
+</div>
 
 Entry for the Edvinci AI Hackathon 2026, problem statement **PS-02: Turn a pile of receipts into a finished expense report** (track: AI for work).
+
+## Contents
+
+- [The problem, and who it is for](#the-problem-and-who-it-is-for)
+- [What it does](#what-it-does)
+- [How the brief is covered](#how-the-brief-is-covered)
+- [How it uses AI, and what happens when the AI is wrong](#how-it-uses-ai-and-what-happens-when-the-ai-is-wrong)
+- [Architecture](#architecture)
+- [Try it the way a judge would](#try-it-the-way-a-judge-would)
+- [Run it locally](#run-it-locally)
+- [Security and privacy](#security-and-privacy)
+- [Known limits](#known-limits)
+- [Built with](#built-with)
 
 ## The problem, and who it is for
 
@@ -35,6 +58,25 @@ Countersign is built around that gap. **The model is treated as a witness, not a
 Refunds and credit notes are read as negative amounts and reduce the total.
 
 ![Review screen](docs/screenshot.png)
+
+## How the brief is covered
+
+| Must-have in the brief | Where it is in the app |
+| --- | --- |
+| 1. Upload multiple receipts at once: photos, PDFs, screenshots | Drag and drop, file picker or paste; JPG, PNG, WebP, PDF, and any other image the browser can open |
+| 2. Extract merchant, date, total, currency, tax and category as structured data | Schema-constrained model output, validated with zod, then checked in code |
+| 3. Convert to one chosen currency using per-date rates from an exchange-rate API | "Report in" selector; Frankfurter rate for each receipt's own date, shown with its date and source |
+| 4. Flag duplicates, unreadable receipts, missing fields and totals that do not match line items | Flags on every row and in the review panel; blocked receipts are left out of the total |
+| 5. Confidence level for each field, editable | Review panel: bars, percentage and a plain-language reason per field; edits update the total at once |
+| 6. Answer spending questions in natural language, linked to source receipts | "Ask about this report", in any language; each answer lists the receipts it was computed from |
+| 7. Export the final report as CSV or PDF | Both: an audit-trail CSV and a formatted PDF report |
+
+| Bonus in the brief | Status |
+| --- | --- |
+| User-defined spending policies | Built: meal limit, alcohol flag, maximum receipt age |
+| Charts by category and week | Built |
+| Splitting costs and showing who owes whom | Built |
+| Receiving receipts by email or chatbot | Not built |
 
 ## How it uses AI, and what happens when the AI is wrong
 
