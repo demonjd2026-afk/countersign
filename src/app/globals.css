@@ -1,0 +1,71 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/instrument-sans";
+
+@theme {
+  --color-ink: #0d1130;
+  --color-well: #121738;
+  --color-panel: #181e4a;
+  --color-raised: #212862;
+  --color-line: #2d3577;
+  --color-paper: #eceafb;
+  --color-muted: #a3a8d6;
+  --color-seal: #6ee7c0;
+  --color-amber: #ffb95c;
+  --color-rose: #ff6b97;
+  --color-iris: #8f8bff;
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  /* A ledger sheet: faint ruled lines, the way columnar paper is printed. */
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(143 139 255 / 0.16), transparent 60%),
+    repeating-linear-gradient(to bottom, transparent 0 39px, rgb(45 53 119 / 0.28) 39px 40px),
+    var(--color-ink);
+  background-attachment: fixed;
+}
+
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-seal);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input,
+select,
+button,
+textarea {
+  font: inherit;
+}
+
+@keyframes stamp {
+  0% { transform: scale(1.7) rotate(-18deg); opacity: 0; }
+  60% { transform: scale(0.94) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+.stamp { animation: stamp 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@keyframes scan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(400%); }
+}
+.scan { animation: scan 1.4s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp, .scan { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
