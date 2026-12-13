@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { download, toCsv, toPdf } from "@/lib/export";
 import type { Row } from "@/lib/ledger";
 import { CURRENCIES, formatMinor } from "@/lib/money";
+import { settle } from "@/lib/split";
 import { useStore } from "@/lib/store";
 import { AskPanel } from "./AskPanel";
 import { Seal } from "./bits";
@@ -96,7 +97,9 @@ export function Workbench() {
   const exportPdf = async () => {
     setExporting(true);
     try {
-      download(`expense-report-${stamp}.pdf`, await toPdf(ledger, currency, "Expense report"), "application/pdf");
+      const people = settings.people ?? [];
+      const transfers = people.length >= 2 ? settle(ledger.rows, people).transfers : [];
+      download(`expense-report-${stamp}.pdf`, await toPdf(ledger, currency, "Expense report", { transfers }), "application/pdf");
     } catch {
       setNotices(["The PDF could not be created. The CSV export has the same data."]);
     }

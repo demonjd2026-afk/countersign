@@ -190,7 +190,10 @@ describe("ledger", () => {
     const rs = [receipt(extraction()), receipt(extraction({ merchant: read("Uber"), total: read("0.10", "0.10"), line_items: [], category: { value: "Transport", confidence: 0.9 } })), receipt(extraction({ merchant: read("Metro"), total: read("0.20", "0.20"), line_items: [], date: read("2026-11-15", "15/11/2026") }))];
     const ledger = deriveLedger(rs, {}, settings, TODAY);
     const csv = toCsv(ledger, "INR");
-    const body = csv.split("\r\n").slice(1, 4).map((l) => l.split(",")[9]!);
+    const lines = csv.split("\r\n");
+    const start = lines.findIndex((l) => l.startsWith("No.,Date")) + 1;
+    expect(lines[0]).toContain("Expense report");
+    const body = lines.slice(start, start + 3).map((l) => l.split(",")[10]!);
     const cents = body.reduce((sum, v) => sum + Math.round(Number(v) * 100), 0);
     expect(BigInt(cents)).toBe(ledger.totalMinor);
     expect(csv).toContain("TOTAL,640.30,INR");

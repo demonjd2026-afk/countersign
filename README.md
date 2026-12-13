@@ -8,9 +8,9 @@
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-948fff)
 ![Tests](https://img.shields.io/badge/unit%20tests-52%20passing-6ee7c0)
 
-[![Countersign](docs/hero.png)](LIVE_URL_HERE)
+[![Countersign](docs/hero.png)](https://countersign-pi.vercel.app)
 
-**Live app:** LIVE_URL_HERE · **Demo video:** DEMO_URL_HERE
+**Live app:** https://countersign-pi.vercel.app · **Demo video:** DEMO_URL_HERE
 
 Entry for the Edvinci AI Hackathon 2026, problem statement **PS-02: Turn a pile of receipts into a finished expense report** (track: AI for work).
 
