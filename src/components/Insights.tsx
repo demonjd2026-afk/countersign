@@ -48,9 +48,9 @@ export function Insights({ store }: { store: Store }) {
   const limitOk = policy.mealLimit === "" || parseDecimal(policy.mealLimit) !== null;
 
   return (
-    <section className="rounded-2xl border border-line glass p-5" aria-labelledby="ins-h">
+    <section className="@container rounded-2xl border border-line glass p-5" aria-labelledby="ins-h">
       <h2 id="ins-h" className="font-display text-xl font-semibold">Where the money went</h2>
-      <div className="mt-4 grid gap-8">
+      <div className="mt-4 grid gap-8 @3xl:grid-cols-2">
         <Bars title="By category" data={byCategory} currency={currency} total={ledger.totalMinor} />
         <Bars title="By week" data={byWeek} currency={currency} total={ledger.totalMinor} />
       </div>

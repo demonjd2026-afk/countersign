@@ -40,7 +40,9 @@ export class LlmError extends Error {
   }
 }
 
-const TIMEOUT_MS = 40_000;
+/** One model call may take this long; one whole request (all fallbacks included) may take BUDGET_MS. */
+const TIMEOUT_MS = 22_000;
+const BUDGET_MS = 50_000;
 /** Overridable so the test suite can point the app at a local stand-in for the model API. */
 const GEMINI_BASE = process.env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com";
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 529]);
@@ -77,12 +79,12 @@ function toGeminiSchema(node: unknown): unknown {
   return out;
 }
 
-async function post(url: string, headers: Record<string, string>, body: unknown): Promise<{ status: number; json: unknown }> {
+async function post(url: string, headers: Record<string, string>, body: unknown, timeoutMs: number): Promise<{ status: number; json: unknown }> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
   const json: unknown = await res.json().catch(() => null);
@@ -90,11 +92,11 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
 }
 
 /**
- * `strict` sends the schema to the API for constrained decoding. If a model rejects the schema
- * (HTTP 400), the same request is retried in plain JSON mode with the schema written into the
- * prompt; the reply is validated by zod either way.
+ * `strict` sends the schema for constrained decoding and asks for low thinking. If a model
+ * rejects either (HTTP 400), the same request is retried in plain JSON mode with the schema
+ * written into the prompt; the reply is validated by zod either way.
  */
-async function callGemini<T>(model: string, key: string, req: JsonRequest<T>, strict: boolean): Promise<{ status: number; text: string | null }> {
+async function callGemini<T>(model: string, key: string, req: JsonRequest<T>, strict: boolean, timeoutMs: number): Promise<{ status: number; text: string | null }> {
   const parts: unknown[] = [];
   if (req.file) parts.push({ inlineData: { mimeType: req.file.mime, data: req.file.base64 } });
   parts.push({ text: strict ? req.user : `${req.user}\n\nReply with one JSON object that matches this JSON Schema exactly:\n${JSON.stringify(req.jsonSchema)}` });
@@ -108,16 +110,18 @@ async function callGemini<T>(model: string, key: string, req: JsonRequest<T>, st
         temperature: 0,
         maxOutputTokens: req.maxOutputTokens ?? 8192,
         responseMimeType: "application/json",
-        ...(strict ? { responseSchema: toGeminiSchema(req.jsonSchema) } : {}),
+        // Transcription needs little deliberation; low thinking cuts latency several-fold.
+        ...(strict ? { responseSchema: toGeminiSchema(req.jsonSchema), thinkingConfig: { thinkingLevel: "low" } } : {}),
       },
     },
+    timeoutMs,
   );
   const candidate = (json as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> } | null)?.candidates?.[0];
   const text = candidate?.content?.parts?.map((p) => p.text ?? "").join("") ?? null;
   return { status, text: text || null };
 }
 
-async function callClaude<T>(model: string, key: string, req: JsonRequest<T>, strict: boolean): Promise<{ status: number; text: string | null }> {
+async function callClaude<T>(model: string, key: string, req: JsonRequest<T>, timeoutMs: number): Promise<{ status: number; text: string | null }> {
   const content: unknown[] = [];
   if (req.file) {
     const source = { type: "base64", media_type: req.file.mime, data: req.file.base64 };
@@ -130,14 +134,13 @@ async function callClaude<T>(model: string, key: string, req: JsonRequest<T>, st
     {
       model,
       max_tokens: req.maxOutputTokens ?? 8192,
-      // Some models do not accept a temperature; the second variant leaves it out.
-      ...(strict ? { temperature: 0 } : {}),
       system: req.system,
       messages: [{ role: "user", content }],
       // A forced tool call is how Claude is held to a schema.
       tools: [{ name: "record", description: "Record the structured result.", input_schema: req.jsonSchema }],
       tool_choice: { type: "tool", name: "record" },
     },
+    timeoutMs,
   );
   const blocks = (json as { content?: Array<{ type: string; input?: unknown }> } | null)?.content ?? [];
   const input = blocks.find((b) => b.type === "tool_use")?.input;
@@ -150,21 +153,33 @@ export function configuredProviders(): string[] {
   return [process.env.GEMINI_API_KEY ? "gemini" : null, process.env.ANTHROPIC_API_KEY ? "claude" : null].filter(Boolean) as string[];
 }
 
-export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
-  const routes: Array<{ label: string; run: (strict: boolean) => Promise<{ status: number; text: string | null }> }> = [];
+type Route = { label: string; flexible: boolean; run: (strict: boolean, timeoutMs: number) => Promise<{ status: number; text: string | null }> };
+
+/**
+ * Providers in the order they are tried. Claude goes first when its key is present because it
+ * answered receipt reads in a few seconds in testing while Gemini's free tier took 15 to 60;
+ * set LLM_ORDER=gemini,claude to prefer the free tier.
+ */
+function routesFor<T>(req: JsonRequest<T>): Route[] {
   const gemini = process.env.GEMINI_API_KEY;
   const claude = process.env.ANTHROPIC_API_KEY;
-  if (gemini) {
-    for (const m of list(process.env.GEMINI_MODELS, "gemini-3.8-flash,gemini-3.5-flash,gemini-2.5-flash")) {
-      routes.push({ label: m, run: (strict) => callGemini(m, gemini, req, strict) });
-    }
-  }
-  if (claude) {
-    for (const m of list(process.env.ANTHROPIC_MODELS, "claude-haiku-5-5,claude-sonnet-5-5")) {
-      routes.push({ label: m, run: (strict) => callClaude(m, claude, req, strict) });
-    }
-  }
+  const byProvider: Record<string, Route[]> = {
+    gemini: gemini
+      ? list(process.env.GEMINI_MODELS, "gemini-3.1-flash-lite,gemini-3.8-flash,gemini-flash-latest").map((m) => ({ label: m, flexible: true, run: (strict: boolean, ms: number) => callGemini(m, gemini, req, strict, ms) }))
+      : [],
+    claude: claude
+      ? list(process.env.ANTHROPIC_MODELS, "claude-haiku-5-5,claude-sonnet-5-5").map((m) => ({ label: m, flexible: false, run: (_strict: boolean, ms: number) => callClaude(m, claude, req, ms) }))
+      : [],
+  };
+  const order = (process.env.LLM_ORDER ?? "claude,gemini").split(",").map((s) => s.trim().toLowerCase());
+  const seen = new Set<string>();
+  return [...order, "claude", "gemini"].flatMap((name) => (seen.has(name) ? [] : (seen.add(name), byProvider[name] ?? [])));
+}
+
+export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
+  const routes = routesFor(req);
   if (routes.length === 0) throw new LlmError("No model API key is configured on the server.", "config");
+  const deadline = Date.now() + BUDGET_MS;
 
   const attempts: string[] = [];
   let sawBusy = false;
@@ -175,8 +190,13 @@ export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T
     for (let attempt = 0; attempt < 3; attempt++) {
       let status = 0;
       let text: string | null = null;
+      const remaining = deadline - Date.now();
+      if (remaining < 4000) {
+        attempts.push("time budget for this request used up");
+        throw new LlmError("The AI models took too long to answer.", "busy", attempts);
+      }
       try {
-        ({ status, text } = await route.run(strict));
+        ({ status, text } = await route.run(strict, Math.min(TIMEOUT_MS, remaining)));
       } catch {
         attempts.push(`${route.label}: timed out or unreachable`);
         sawBusy = true;
@@ -198,7 +218,7 @@ export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T
         continue; // one more try on the same model, then move on
       }
       attempts.push(`${route.label}: HTTP ${status}${status === 200 ? " with an empty reply" : ""}`);
-      if (status === 400 && strict) {
+      if (status === 400 && strict && route.flexible) {
         strict = false; // the model may not support this schema or parameter; try the plain variant
         continue;
       }

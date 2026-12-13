@@ -52,7 +52,7 @@ Then code takes over. A reading only counts after it passes these checks in [`sr
 
 A failed check caps the field's confidence at 55% and says why, in words, next to the field. Other safeguards:
 
-- **Model fallback chain.** Gemini models are tried in order, then Claude if a key is configured. A rate limit, overload, retired model name or rejected schema moves to the next option; the attempts are shown in the receipt's "How this was read" trace.
+- **Model fallback chain.** Two providers are supported. When both keys are set, Claude Haiku is tried first (it read each sample in a few seconds in testing) and Gemini is the fallback; with only a Gemini key the app runs on Gemini's free tier alone. A rate limit, overload, timeout, retired model name or rejected schema moves to the next model, and the attempts are shown in the receipt's "How this was read" trace. Every request has a hard time budget, so a slow provider cannot hang an upload.
 - **Retries the user can see.** The browser retries busy responses with backoff, then stops with a clear message and a "Read again" button. Nothing fails silently.
 - **Exchange rates are never asked of a model.** They come from an API, for the receipt's date, and the rate, its date and its source are printed beside every converted amount.
 - **Money is integer arithmetic.** Amounts are `bigint` minor units ([`src/lib/money.ts`](src/lib/money.ts)), rounded half-up once per conversion, so exported rows always add up to the exported total.
@@ -110,10 +110,11 @@ npm run dev                    # http://localhost:3000
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | yes (or `ANTHROPIC_API_KEY`) | Free key from Google AI Studio |
+| `GEMINI_API_KEY` | one of the two keys | Free key from Google AI Studio |
 | `GEMINI_MODELS` | no | Comma-separated model names, tried in order |
-| `ANTHROPIC_API_KEY` | no | Enables Claude as the fallback provider |
+| `ANTHROPIC_API_KEY` | one of the two keys | Enables Claude; tried first when present |
 | `ANTHROPIC_MODELS` | no | Comma-separated Claude model names |
+| `LLM_ORDER` | no | Provider order, default `claude,gemini` |
 
 ```bash
 npm test          # 43 unit tests over the money, check, duplicate, ledger and query logic
@@ -123,7 +124,7 @@ npm run eval      # field accuracy on the samples, against a running app and a r
 
 To work on the UI without a key or a network, `node scripts/mock-upstream.mjs` stands in for the model and rate APIs (instructions at the top of that file).
 
-**Deploy:** import the repository into Vercel, add `GEMINI_API_KEY` (and optionally `ANTHROPIC_API_KEY`) as environment variables, and deploy. No database or other service is needed.
+**Deploy:** import the repository into Vercel, add `GEMINI_API_KEY` and/or `ANTHROPIC_API_KEY` as environment variables, and deploy. No database or other service is needed.
 
 ## Security and privacy
 
@@ -145,7 +146,7 @@ To work on the UI without a key or a network, `node scripts/mock-upstream.mjs` s
 
 ## Built with
 
-- **Models:** Google Gemini (primary, via the REST API) and Anthropic Claude (optional fallback, via the Messages API). Model names are configurable.
+- **Models:** Anthropic Claude Haiku (via the Messages API) and Google Gemini Flash (via the REST API). Either works alone; with both keys, Claude is tried first and Gemini is the fallback. Model names and order are configurable.
 - **APIs:** [Frankfurter](https://frankfurter.dev) for dated exchange rates.
 - **Libraries:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, zod, Motion, idb-keyval, jsPDF with jspdf-autotable, lucide-react, Fontsource (Bricolage Grotesque, Instrument Sans), Vitest.
 - **AI coding assistance:** this project was written during the hackathon window with the help of an AI coding assistant (Claude), as the rules allow with disclosure. No starter template was used.

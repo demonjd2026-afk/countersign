@@ -89,6 +89,7 @@ export function Workbench() {
   const ratesFailed = Object.values(store.rates).some((r) => r.status === "error");
   const selectedRow = ledger.rows.find((r) => r.receipt.id === selected) ?? null;
   const empty = receipts.length === 0;
+  const attention = ledger.rows.find((r) => r.receipt.status === "done" && r.flags.length > 0) ?? null;
   const stamp = new Date().toISOString().slice(0, 10);
 
   const exportPdf = async () => {
@@ -103,7 +104,7 @@ export function Workbench() {
 
   return (
     <div
-      className="mx-auto max-w-[1240px] px-4 pb-24 sm:px-8"
+      className="mx-auto w-full max-w-[1920px] px-4 pb-24 sm:px-8 2xl:px-14"
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); void add([...e.dataTransfer.files]); }}
@@ -134,11 +135,11 @@ export function Workbench() {
       <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
 
       {empty ? (
-        <main className="grid items-center gap-10 pt-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12">
+        <main className="grid items-center gap-10 pt-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12 2xl:gap-20 2xl:pt-20">
           <div>
-            <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl xl:text-7xl">The AI reads the receipt. <span className="glow-text">Code signs off on every number.</span></h1>
-            <p className="mt-6 max-w-xl text-lg text-muted">Drop a pile of receipts in any language or currency. You get an expense report where each amount is checked against the printed text, converted at that day's real exchange rate, and added up exactly.</p>
-            <div className={`mt-8 max-w-xl rounded-2xl border-2 border-dashed p-5 transition-colors ${dragging ? "border-seal bg-seal/10" : "border-line"}`}>
+            <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl xl:text-7xl 2xl:text-[5.5rem]">The AI reads the receipt. <span className="glow-text">Code signs off on every number.</span></h1>
+            <p className="mt-6 max-w-2xl text-lg text-muted 2xl:text-xl">Drop a pile of receipts in any language or currency. You get an expense report where each amount is checked against the printed text, converted at that day's real exchange rate, and added up exactly.</p>
+            <div className={`mt-8 max-w-2xl rounded-2xl border-2 border-dashed p-5 transition-colors ${dragging ? "border-seal bg-seal/10" : "border-line"}`}>
               <div className="flex flex-wrap items-center gap-3">
                 <button onClick={() => input.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-seal px-5 py-2.5 font-semibold text-ink"><FileUp size={18} /> Choose receipts</button>
                 <button onClick={() => void loadSamples()} disabled={loadingSamples} className="rounded-xl border border-line px-5 py-2.5 font-semibold hover:border-seal disabled:opacity-50">{loadingSamples ? "Loading samples…" : "Try 7 sample receipts"}</button>
@@ -159,12 +160,13 @@ export function Workbench() {
           </div>
         </main>
       ) : (
-        <main className="space-y-6">
-          <section className="hud grid items-center gap-6 rounded-2xl border border-line glass p-5 md:grid-cols-[auto_1fr_auto]" aria-label="Report total">
+        <main className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:items-start">
+          <div className="min-w-0 space-y-6">
+          <section className="hud grid items-center gap-6 rounded-2xl border border-line glass p-5 md:grid-cols-[auto_1fr] 2xl:grid-cols-[auto_1fr_auto]" aria-label="Report total">
             <Seal done={ledger.counted} total={done.length} />
             <div>
               <p className="text-sm text-muted">Report total, {ledger.counted} of {receipts.length} receipts counted</p>
-              <p className="num font-display text-5xl font-extrabold tracking-tight sm:text-6xl"><span className="glow-text">{formatMinor(ledger.totalMinor, currency, false)}</span> <span className="text-2xl font-semibold text-muted">{currency}</span></p>
+              <p className="num font-display text-5xl font-extrabold tracking-tight sm:text-6xl xl:text-5xl 2xl:text-6xl"><span className="glow-text">{formatMinor(ledger.totalMinor, currency, false)}</span> <span className="text-2xl font-semibold text-muted">{currency}</span></p>
               <p className="mt-1 text-sm text-muted">
                 Includes tax of <span className="num text-paper">{formatMinor(ledger.taxMinor, currency)}</span>.
                 {ledger.needsAttention > 0 ? <> <span className="text-amber">{ledger.needsAttention} need your attention.</span></> : done.length > 0 && !working ? " Every receipt passed its checks." : null}
@@ -172,7 +174,7 @@ export function Workbench() {
               </p>
               {ratesFailed && <button onClick={store.retryRates} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber/50 px-3 py-1 text-sm text-amber"><RefreshCw size={13} /> Retry exchange rates</button>}
             </div>
-            <div className="flex flex-wrap gap-2 md:flex-col">
+            <div className="flex flex-wrap gap-2 md:col-span-2 2xl:col-span-1 2xl:flex-col">
               <button onClick={() => input.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-semibold hover:border-seal"><FileUp size={16} /> Add receipts</button>
               <button disabled={done.length === 0} onClick={() => download(`expense-report-${stamp}.csv`, toCsv(ledger, currency), "text/csv;charset=utf-8")} className="inline-flex items-center justify-center gap-2 rounded-xl bg-seal px-4 py-2 text-sm font-semibold text-ink disabled:opacity-40"><FileSpreadsheet size={16} /> Download CSV</button>
               <button disabled={done.length === 0 || exporting} onClick={() => void exportPdf()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-paper px-4 py-2 text-sm font-semibold text-ink disabled:opacity-40"><FileDown size={16} /> Download PDF</button>
@@ -185,8 +187,8 @@ export function Workbench() {
             </ul>
           )}
 
-          <section className="overflow-hidden rounded-2xl border border-line glass" aria-label="Receipts">
-            <div className="hidden grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] gap-4 border-b border-line px-5 py-3 text-xs text-muted md:grid">
+          <section className="@container overflow-hidden rounded-2xl border border-line glass" aria-label="Receipts">
+            <div className="hidden grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] gap-4 border-b border-line px-5 py-3 text-xs text-muted @3xl:grid">
               <span /><span>Merchant</span><span>Date</span><span>Category</span><span className="text-right">As printed</span><span className="text-right">In {currency}</span>
             </div>
             <ul>
@@ -197,16 +199,16 @@ export function Workbench() {
                   const active = selected === r.id;
                   return (
                     <motion.li key={r.id} layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="border-b border-line/60 last:border-0">
-                      <button onClick={() => (active ? setSelected(null) : open(r.id))} aria-expanded={active} className={`relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 overflow-hidden px-5 py-3 text-left text-sm hover:bg-raised/60 md:grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] ${active ? "bg-raised" : ""}`}>
+                      <button onClick={() => (active ? setSelected(null) : open(r.id))} aria-expanded={active} className={`relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 overflow-hidden px-5 py-3 text-left text-sm hover:bg-raised/60 @3xl:grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] ${active ? "bg-raised" : ""}`}>
                         {r.status === "reading" && <span className="scan pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-iris/20 to-transparent" aria-hidden />}
                         <StatusDot row={row} />
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{f?.merchant.value ?? r.fileName}</span>
                           <span className={`block truncate text-xs ${row.flags.some((x) => x.severity === "block") || r.status === "error" ? "text-rose" : row.flags.length ? "text-amber" : "text-muted"}`}>{statusText(row)}</span>
                         </span>
-                        <span className="num hidden text-muted md:block">{f?.date.value ?? ""}</span>
-                        <span className="hidden truncate text-muted md:block">{f?.category.value ?? ""}</span>
-                        <span className="num hidden text-right text-muted md:block">{row.originalMinor !== null && f?.currency.value ? formatMinor(row.originalMinor, f.currency.value) : ""}</span>
+                        <span className="num hidden text-muted @3xl:block">{f?.date.value ?? ""}</span>
+                        <span className="hidden truncate text-muted @3xl:block">{f?.category.value ?? ""}</span>
+                        <span className="num hidden text-right text-muted @3xl:block">{row.originalMinor !== null && f?.currency.value ? formatMinor(row.originalMinor, f.currency.value) : ""}</span>
                         <span className={`num text-right font-semibold ${row.counted ? "" : "text-muted line-through decoration-rose/70"}`}>{row.convertedMinor !== null ? formatMinor(row.convertedMinor, currency, false) : ""}</span>
                       </button>
                     </motion.li>
@@ -216,13 +218,22 @@ export function Workbench() {
             </ul>
           </section>
 
-          <div ref={inspector} className="scroll-mt-4">
-            {selectedRow && <Inspector row={selectedRow} store={store} onClose={() => setSelected(null)} />}
+            <Insights store={store} />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="min-w-0 space-y-6">
+            <div ref={inspector} className="scroll-mt-4">
+              {selectedRow ? (
+                <Inspector row={selectedRow} store={store} onClose={() => setSelected(null)} />
+              ) : (
+                <div className="glass hidden rounded-2xl border border-dashed border-line p-6 text-sm text-muted xl:block">
+                  <p className="font-display text-lg font-semibold text-paper">Review a receipt</p>
+                  <p className="mt-1">Select any row to see the receipt beside what was read from it, with the confidence and reason for every field. Anything you correct updates the total at once.</p>
+                  {attention && <button onClick={() => open(attention.receipt.id)} className="mt-4 rounded-xl border border-amber/50 px-4 py-2 font-semibold text-amber hover:bg-amber/10">Open the first one that needs attention</button>}
+                </div>
+              )}
+            </div>
             <AskPanel store={store} onOpen={open} />
-            <Insights store={store} />
           </div>
         </main>
       )}

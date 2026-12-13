@@ -85,7 +85,7 @@ export function Inspector({ row, store, onClose }: { row: Row; store: Store; onC
   const isDuplicate = row.flags.some((f) => f.code === "duplicate");
 
   return (
-    <aside className="rounded-2xl border border-line glass" aria-label={`Review ${r.fileName}`}>
+    <aside className="@container rounded-2xl border border-line glass" aria-label={`Review ${r.fileName}`}>
       <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
         <h2 className="min-w-0 truncate font-display text-lg font-semibold">{r.fields?.merchant.value ?? r.fileName}</h2>
         <div className="flex shrink-0 gap-1">
@@ -94,8 +94,8 @@ export function Inspector({ row, store, onClose }: { row: Row; store: Store; onC
         </div>
       </header>
 
-      <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="relative max-h-[560px] overflow-auto rounded-xl border border-line bg-well">
+      <div className="grid gap-5 p-5 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="relative max-h-[420px] self-start overflow-auto rounded-xl border border-line bg-well @3xl:max-h-[620px]">
           {url && r.mime === "application/pdf" ? (
             <iframe src={url} title={`${r.fileName} preview`} className="h-[540px] w-full" />
           ) : url ? (
@@ -124,7 +124,7 @@ export function Inspector({ row, store, onClose }: { row: Row; store: Store; onC
           )}
 
           {r.fields && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 @md:grid-cols-2">
               {(["merchant", "date", "total", "currency", "tax", "category"] as const).map((k) => <FieldEditor key={k} row={row} k={k} store={store} />)}
             </div>
           )}
