@@ -87,20 +87,48 @@ export async function toPdf(ledger: Ledger, reportCurrency: string, title: strin
     64,
   );
 
+  // The built-in PDF fonts only cover Latin text. Anything else (Japanese, Hindi, Arabic
+  // merchant names) is drawn by the browser onto a canvas and placed in the cell as an image.
+  const wide = new Map<string, string>();
+  const latin = (text: string, row: number, col: number): string => {
+    if (!/[^\u0000-\u00ff€]/.test(text)) return text;
+    wide.set(`${row}:${col}`, text);
+    return "";
+  };
+  const plain = (text: string): string => text.replace(/[^\u0000-\u00ff€]/g, "?");
+
   autoTable(doc, {
     startY: 82,
+    didDrawCell: (data) => {
+      const text = data.section === "body" ? wide.get(`${data.row.index}:${data.column.index}`) : undefined;
+      if (!text) return;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const font = "32px system-ui, sans-serif";
+      ctx.font = font;
+      canvas.width = Math.ceil(ctx.measureText(text).width) + 4;
+      canvas.height = 44;
+      ctx.font = font;
+      ctx.fillStyle = "#141414";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 2, 22);
+      const h = 11;
+      const w = Math.min((canvas.width / canvas.height) * h, data.cell.width - 8);
+      doc.addImage(canvas.toDataURL("image/png"), "PNG", data.cell.x + 5, data.cell.y + 3, w, h);
+    },
     head: [["Date", "Merchant", "Category", "Original", "Rate (date, source)", `Amount (${reportCurrency})`, "Notes"]],
-    body: done.map((row) => {
+    body: done.map((row, index) => {
       const f = row.receipt.fields;
       const from = f?.currency.value ?? "";
       return [
         f?.date.value ?? "",
-        f?.merchant.value ?? row.receipt.fileName,
+        latin(f?.merchant.value ?? row.receipt.fileName, index, 1),
         f?.category.value ?? "",
         row.originalMinor !== null && from ? formatMinor(row.originalMinor, from) : "",
         row.quote ? `${row.quote.rate} (${row.quote.rateDate}, ${row.quote.source})` : "",
         row.counted && row.convertedMinor !== null ? formatMinor(row.convertedMinor, reportCurrency, false) : "not counted",
-        row.flags.map((fl) => fl.message).join(" "),
+        plain(row.flags.map((fl) => fl.message).join(" ")),
       ];
     }),
     foot: [["", "", "", "", "Total", formatMinor(ledger.totalMinor, reportCurrency, false), ""]],

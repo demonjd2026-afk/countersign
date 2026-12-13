@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   ].join("\n");
 
   try {
-    const result = await generateJson({ system: ASK_SYSTEM, user, jsonSchema: PLAN_JSON_SCHEMA, schema: PlanSchema, maxOutputTokens: 1024 });
+    const result = await generateJson({ system: ASK_SYSTEM, user, jsonSchema: PLAN_JSON_SCHEMA, schema: PlanSchema, maxOutputTokens: 2048 });
     return NextResponse.json({ plan: result.data, model: result.model }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     if (err instanceof LlmError) return fail(err.kind === "busy" ? 503 : 502, err.message);

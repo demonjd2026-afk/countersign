@@ -73,5 +73,5 @@ export async function GET(req: Request) {
       errors.push(err instanceof Error ? err.message : "request failed");
     }
   }
-  return fail(502, `The exchange-rate service has no ${from}→${to} rate for ${date} (${errors.join("; ")}). You can retry.`);
+  return fail(502, `The exchange-rate service has no ${from} to ${to} rate for ${date} (${errors.join("; ")}). You can retry.`);
 }

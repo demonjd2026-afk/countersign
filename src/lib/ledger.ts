@@ -117,7 +117,7 @@ export function deriveLedger(receipts: Receipt[], rates: RateBook, settings: Set
         if (!state) missingRates.push([f.date.value, from, to]);
         else if (state.status === "ok") base.quote = state.quote;
         else if (state.status === "error") {
-          flags.push({ code: "no_rate", severity: "block", message: `No exchange rate for ${from}→${to} on ${f.date.value}: ${state.message}` });
+          flags.push({ code: "no_rate", severity: "block", message: `No exchange rate for ${from} to ${to} on ${f.date.value}: ${state.message}` });
         }
       }
       if (base.quote) {

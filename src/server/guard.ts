@@ -48,7 +48,9 @@ export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true; // same-origin GETs and non-browser clients send none
   try {
-    return new URL(origin).host === req.headers.get("host");
+    const host = new URL(origin).host;
+    // Behind a proxy the public host arrives in x-forwarded-host.
+    return host === req.headers.get("host") || host === req.headers.get("x-forwarded-host");
   } catch {
     return false;
   }

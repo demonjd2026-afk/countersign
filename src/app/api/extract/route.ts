@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return fail(403, "Cross-site requests are not allowed.");
-  const limited = rateLimit(req, "extract", 40, 10 * 60_000);
+  const limited = rateLimit(req, "extract", 90, 10 * 60_000);
   if (limited) return limited;
 
   const declared = Number(req.headers.get("content-length") ?? 0);

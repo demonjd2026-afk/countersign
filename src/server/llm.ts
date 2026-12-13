@@ -89,10 +89,15 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   return { status: res.status, json };
 }
 
-async function callGemini<T>(model: string, key: string, req: JsonRequest<T>): Promise<{ status: number; text: string | null }> {
+/**
+ * `strict` sends the schema to the API for constrained decoding. If a model rejects the schema
+ * (HTTP 400), the same request is retried in plain JSON mode with the schema written into the
+ * prompt; the reply is validated by zod either way.
+ */
+async function callGemini<T>(model: string, key: string, req: JsonRequest<T>, strict: boolean): Promise<{ status: number; text: string | null }> {
   const parts: unknown[] = [];
   if (req.file) parts.push({ inlineData: { mimeType: req.file.mime, data: req.file.base64 } });
-  parts.push({ text: req.user });
+  parts.push({ text: strict ? req.user : `${req.user}\n\nReply with one JSON object that matches this JSON Schema exactly:\n${JSON.stringify(req.jsonSchema)}` });
   const { status, json } = await post(
     `${GEMINI_BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     { "x-goog-api-key": key },
@@ -101,9 +106,9 @@ async function callGemini<T>(model: string, key: string, req: JsonRequest<T>): P
       contents: [{ role: "user", parts }],
       generationConfig: {
         temperature: 0,
-        maxOutputTokens: req.maxOutputTokens ?? 4096,
+        maxOutputTokens: req.maxOutputTokens ?? 8192,
         responseMimeType: "application/json",
-        responseSchema: toGeminiSchema(req.jsonSchema),
+        ...(strict ? { responseSchema: toGeminiSchema(req.jsonSchema) } : {}),
       },
     },
   );
@@ -112,7 +117,7 @@ async function callGemini<T>(model: string, key: string, req: JsonRequest<T>): P
   return { status, text: text || null };
 }
 
-async function callClaude<T>(model: string, key: string, req: JsonRequest<T>): Promise<{ status: number; text: string | null }> {
+async function callClaude<T>(model: string, key: string, req: JsonRequest<T>, strict: boolean): Promise<{ status: number; text: string | null }> {
   const content: unknown[] = [];
   if (req.file) {
     const source = { type: "base64", media_type: req.file.mime, data: req.file.base64 };
@@ -124,8 +129,9 @@ async function callClaude<T>(model: string, key: string, req: JsonRequest<T>): P
     { "x-api-key": key, "anthropic-version": "2023-06-01" },
     {
       model,
-      max_tokens: req.maxOutputTokens ?? 4096,
-      temperature: 0,
+      max_tokens: req.maxOutputTokens ?? 8192,
+      // Some models do not accept a temperature; the second variant leaves it out.
+      ...(strict ? { temperature: 0 } : {}),
       system: req.system,
       messages: [{ role: "user", content }],
       // A forced tool call is how Claude is held to a schema.
@@ -145,17 +151,17 @@ export function configuredProviders(): string[] {
 }
 
 export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
-  const routes: Array<{ label: string; run: () => Promise<{ status: number; text: string | null }> }> = [];
+  const routes: Array<{ label: string; run: (strict: boolean) => Promise<{ status: number; text: string | null }> }> = [];
   const gemini = process.env.GEMINI_API_KEY;
   const claude = process.env.ANTHROPIC_API_KEY;
   if (gemini) {
     for (const m of list(process.env.GEMINI_MODELS, "gemini-3.8-flash,gemini-3.5-flash,gemini-2.5-flash")) {
-      routes.push({ label: m, run: () => callGemini(m, gemini, req) });
+      routes.push({ label: m, run: (strict) => callGemini(m, gemini, req, strict) });
     }
   }
   if (claude) {
     for (const m of list(process.env.ANTHROPIC_MODELS, "claude-haiku-5-5,claude-sonnet-5-5")) {
-      routes.push({ label: m, run: () => callClaude(m, claude, req) });
+      routes.push({ label: m, run: (strict) => callClaude(m, claude, req, strict) });
     }
   }
   if (routes.length === 0) throw new LlmError("No model API key is configured on the server.", "config");
@@ -165,11 +171,12 @@ export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T
   let sawBadOutput = false;
 
   for (const route of routes) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    let strict = true;
+    for (let attempt = 0; attempt < 3; attempt++) {
       let status = 0;
       let text: string | null = null;
       try {
-        ({ status, text } = await route.run());
+        ({ status, text } = await route.run(strict));
       } catch {
         attempts.push(`${route.label}: timed out or unreachable`);
         sawBusy = true;
@@ -178,7 +185,8 @@ export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T
       if (status === 200 && text) {
         let raw: unknown;
         try {
-          raw = JSON.parse(text);
+          // Tolerate a reply wrapped in a Markdown code fence.
+          raw = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""));
         } catch {
           raw = undefined;
         }
@@ -186,15 +194,21 @@ export async function generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T
         if (parsed.success) return { data: parsed.data, model: route.label, attempts };
         attempts.push(`${route.label}: reply did not fit the schema`);
         sawBadOutput = true;
+        if (attempt >= 1) break;
         continue; // one more try on the same model, then move on
       }
-      attempts.push(`${route.label}: HTTP ${status}`);
-      if (RETRYABLE.has(status)) {
-        sawBusy = true;
-        if (attempt === 0) await sleep(600 + Math.random() * 600);
+      attempts.push(`${route.label}: HTTP ${status}${status === 200 ? " with an empty reply" : ""}`);
+      if (status === 400 && strict) {
+        strict = false; // the model may not support this schema or parameter; try the plain variant
         continue;
       }
-      break; // 400/401/403/404: retrying this model will not help
+      if (RETRYABLE.has(status) && attempt === 0) {
+        sawBusy = true;
+        await sleep(600 + Math.random() * 600);
+        continue;
+      }
+      if (RETRYABLE.has(status)) sawBusy = true;
+      break; // 401/403/404 or repeated failure: move to the next model
     }
   }
 

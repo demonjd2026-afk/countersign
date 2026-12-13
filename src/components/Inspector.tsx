@@ -13,10 +13,12 @@ const LABELS: Record<FieldKey, string> = { merchant: "Merchant", date: "Date", t
 const TOOL_ICON: Record<TraceStep["tool"], typeof Cpu> = { "vision-model": Eye, "grounding-check": Ruler, "arithmetic-check": Sigma, "image-quality": Cpu, retry: RefreshCw };
 const TOOL_NAME: Record<TraceStep["tool"], string> = { "vision-model": "Vision model", "grounding-check": "Grounding check (code)", "arithmetic-check": "Arithmetic check (code)", "image-quality": "Focus measurement (code)", retry: "Retry" };
 
-function validate(key: FieldKey, raw: string): string | null {
+function validate(key: FieldKey, raw: string, today: string): string | null {
   const v = raw.trim();
   if (v === "") return null;
   if (key === "date" && !isRealDate(v)) return "Use a real date as YYYY-MM-DD.";
+  if (key === "date" && v > today) return "A receipt cannot be dated in the future.";
+  if (key === "date" && v < "1999-01-04") return "Exchange rates start in 1999; use a later date.";
   if ((key === "total" || key === "tax") && !parseDecimal(v)) return "Use a plain number such as 1234.50.";
   if (key === "merchant" && v.length > 120) return "Keep it under 120 characters.";
   return null;
@@ -32,7 +34,7 @@ function FieldEditor({ row, k, store }: { row: Row; k: FieldKey; store: Store })
   }, [field.value, row.receipt.id]);
 
   const commit = (next: string) => {
-    const problem = validate(k, next);
+    const problem = validate(k, next, store.today);
     setError(problem);
     if (problem) return;
     const value = next.trim() === "" ? null : next.trim();
@@ -83,7 +85,7 @@ export function Inspector({ row, store, onClose }: { row: Row; store: Store; onC
   const isDuplicate = row.flags.some((f) => f.code === "duplicate");
 
   return (
-    <aside className="rounded-2xl border border-line bg-panel/95 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.7)]" aria-label={`Review ${r.fileName}`}>
+    <aside className="rounded-2xl border border-line glass" aria-label={`Review ${r.fileName}`}>
       <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
         <h2 className="min-w-0 truncate font-display text-lg font-semibold">{r.fields?.merchant.value ?? r.fileName}</h2>
         <div className="flex shrink-0 gap-1">

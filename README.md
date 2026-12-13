@@ -1,0 +1,155 @@
+# Countersign
+
+**Zero-guess expense reports.** The AI reads the receipt. Code signs off on every number.
+
+[![CI](https://github.com/demonjd2026-afk/countersign/actions/workflows/ci.yml/badge.svg)](https://github.com/demonjd2026-afk/countersign/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-6ee7c0.svg)](LICENSE)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-10143a)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-948fff)
+![Tests](https://img.shields.io/badge/unit%20tests-43%20passing-6ee7c0)
+
+[![Countersign](docs/hero.png)](LIVE_URL_HERE)
+
+**Live app:** LIVE_URL_HERE · **Demo video:** DEMO_URL_HERE
+
+Entry for the Edvinci AI Hackathon 2026, problem statement **PS-02: Turn a pile of receipts into a finished expense report** (track: AI for work).
+
+## The problem, and who it is for
+
+A freelancer billing a client abroad, a student treasurer closing an event budget, a small team back from a work trip: each ends up with a pile of receipts as photos, PDFs and screenshots, in several languages and currencies, and types them into a spreadsheet by hand. A vision model can read those receipts in seconds. What it cannot do is know when it has misread one, and one wrong digit in an expense report costs someone money.
+
+Countersign is built around that gap. **The model is treated as a witness, not as the accountant.** It reads; everything that follows (checking, converting, adding, answering) is done by code that can be tested, and shown to the user so they can check it too.
+
+## What it does
+
+1. **Drop in a batch** of JPG, PNG, WebP or PDF receipts (or paste a screenshot).
+2. **Each receipt is read** into merchant, date, total, currency, tax, category and line items.
+3. **Every reading is countersigned in code** before it counts (see below).
+4. **Amounts are converted** to the currency you choose, using the reference rate for each receipt's own date from the Frankfurter API.
+5. **Problems are flagged**: duplicates, unreadable receipts, missing fields, totals that do not match their line items, and breaches of your own spending rules.
+6. **You review**: the receipt image sits beside the fields, each with a confidence level and the reason for it. Any field can be corrected, and the total updates at once.
+7. **Ask questions** in any language. Every figure in the answer links to the receipts it was computed from.
+8. **Export** a CSV (with the rate, rate date and rate source on every row) or a PDF.
+
+![Review screen](docs/screenshot.png)
+
+## How it uses AI, and what happens when the AI is wrong
+
+Two model calls, both constrained to a JSON schema and both validated with zod before anything else touches the reply:
+
+| Step | What the model does | What the model is not allowed to do |
+| --- | --- | --- |
+| Reading a receipt (`/api/extract`) | Transcribes each field twice: the characters **as printed** (`"1.234,50 €"`) and the normalised value (`"1234.50"`), with its own confidence | Arithmetic, currency conversion, filling gaps |
+| Answering a question (`/api/ask`) | Translates the question into a **query plan** (filters, metric, grouping) | See or write any amount. It receives merchant names and the date range only; code runs the plan over the ledger |
+
+Then code takes over. A reading only counts after it passes these checks in [`src/lib/checks.ts`](src/lib/checks.ts):
+
+- **Grounding.** The normalised value must equal a number that is actually in the printed characters the model reported, under any separator convention. `1240.00` with printed text `€ 12,40` fails. Dates must be found in the printed date text.
+- **Validity.** Dates must be real calendar dates and not in the future; currencies must be ISO 4217; amounts must be plain decimals.
+- **Blank-out.** Any field the model itself rates below 45% is **emptied**, not kept. An empty cell the user fills in is cheaper than a wrong number nobody notices.
+- **Arithmetic.** When line items are printed, they are re-added and compared with the printed total (with tax inside or on top).
+- **Focus.** The browser measures the sharpness of each photo (variance of the Laplacian) before upload; an out-of-focus photo lowers confidence in every field.
+
+A failed check caps the field's confidence at 55% and says why, in words, next to the field. Other safeguards:
+
+- **Model fallback chain.** Gemini models are tried in order, then Claude if a key is configured. A rate limit, overload, retired model name or rejected schema moves to the next option; the attempts are shown in the receipt's "How this was read" trace.
+- **Retries the user can see.** The browser retries busy responses with backoff, then stops with a clear message and a "Read again" button. Nothing fails silently.
+- **Exchange rates are never asked of a model.** They come from an API, for the receipt's date, and the rate, its date and its source are printed beside every converted amount.
+- **Money is integer arithmetic.** Amounts are `bigint` minor units ([`src/lib/money.ts`](src/lib/money.ts)), rounded half-up once per conversion, so exported rows always add up to the exported total.
+- **An evaluation you can run**: `npm run eval` sends the sample receipts through the live pipeline and scores each field against known answers. For the blurry sample the correct answer is "left empty".
+
+## Architecture
+
+![Architecture](docs/architecture.png)
+
+The ledger is **derived state**: [`deriveLedger`](src/lib/ledger.ts) recomputes every flag, conversion and total from the receipts, the fetched rates and the settings. Editing a field cannot leave a stale total anywhere, because no total is stored.
+
+```
+src/lib/        pure, unit-tested logic: money, checks, duplicates, ledger, policy, query, export
+src/server/     model client with provider fallback, prompts, request guards
+src/app/api/    extract, ask, rates, health
+src/components/ the workbench UI
+public/samples/ fabricated receipts and their expected readings
+scripts/        eval runner and an offline stand-in for the upstream APIs
+```
+
+## Try it the way a judge would
+
+Click **Try 7 sample receipts** on the live app. The samples are fabricated (invented merchants) and are also in [`public/samples`](public/samples).
+
+| Sample | What it shows |
+| --- | --- |
+| `01-cafe-bengaluru-inr.jpg` | A clean receipt in INR |
+| `02-baeckerei-berlin-eur.jpg` | German, EUR, comma decimals, tax included in prices |
+| `03-konbini-tokyo-jpy.jpg` | Japanese, JPY (a currency with no minor unit), contains alcohol |
+| `04-cloud-invoice-usd.pdf` | A two-page PDF invoice in USD |
+| `05-bistro-mismatch-inr.jpg` | Printed total is 100.00 more than its line items: **flagged** |
+| `06-taxi-blurry.jpg` | Blurred and cropped: **flagged, fields left empty, not guessed** |
+| `07-cafe-bengaluru-duplicate.jpg` | Sample 01 photographed again at a different size: **duplicate warning** |
+
+| Judge's test | Where to look |
+| --- | --- |
+| Receipt in another language and currency | Samples 02 and 03; open a row to see the rate, its date and source |
+| Blurry or cropped receipt is flagged, not guessed | Sample 06 |
+| Same receipt twice | Sample 07, or upload any file twice. Detection works by file hash, by perceptual image hash and by merchant + date + total |
+| Correct a field; totals update | Open sample 05 and change the total to `997.50`; the warning clears and the report total drops by 100.00 |
+| Ask a question and trace it | "How much did I spend on meals?" then click the receipt chips under the answer. Try "What was the weather that day?" to see it decline |
+| Download and check the totals | Download CSV; the Amount column sums to the TOTAL row exactly |
+
+## Run it locally
+
+Requires Node 20 or newer.
+
+```bash
+git clone https://github.com/demonjd2026-afk/countersign.git
+cd countersign
+npm install
+cp .env.example .env.local     # then put your key in .env.local
+npm run dev                    # http://localhost:3000
+```
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | yes (or `ANTHROPIC_API_KEY`) | Free key from Google AI Studio |
+| `GEMINI_MODELS` | no | Comma-separated model names, tried in order |
+| `ANTHROPIC_API_KEY` | no | Enables Claude as the fallback provider |
+| `ANTHROPIC_MODELS` | no | Comma-separated Claude model names |
+
+```bash
+npm test          # 43 unit tests over the money, check, duplicate, ledger and query logic
+npm run typecheck
+npm run eval      # field accuracy on the samples, against a running app and a real key
+```
+
+To work on the UI without a key or a network, `node scripts/mock-upstream.mjs` stands in for the model and rate APIs (instructions at the top of that file).
+
+**Deploy:** import the repository into Vercel, add `GEMINI_API_KEY` (and optionally `ANTHROPIC_API_KEY`) as environment variables, and deploy. No database or other service is needed.
+
+## Security and privacy
+
+- **API keys stay on the server.** The browser only talks to this app's own `/api` routes.
+- **Nothing is stored server-side.** A receipt is held in memory for the length of one request. Receipts, images and settings live in the browser's IndexedDB; **Delete all data** clears them.
+- **Photos are re-encoded in the browser before upload**, which removes EXIF data such as GPS position.
+- **Uploads are checked by content, not by name**: the file type is decided from its first bytes, with a 4 MB cap.
+- **Prompt injection**: receipt text and user questions are passed as data and the instructions say so; replies must fit a closed schema; and no model output is ever executed or trusted for a number without the checks above.
+- **Per-client rate limits** on every route, same-origin checks on POST routes, validated parameters before any outbound request, and a strict Content-Security-Policy (no third-party scripts or connections).
+- **CSV export neutralises formula injection** (cells starting with `=`, `+`, `-`, `@`).
+
+## Known limits
+
+- Confidence and legibility ultimately start from the model's own judgement; the code checks catch digit, date and arithmetic errors but cannot catch a merchant name read wrongly with high confidence. That is why the image is always shown beside the fields.
+- Rates are daily reference rates, not the rate a card issuer charged.
+- Refunds and negative totals are not supported; such a total is left empty for the user to enter.
+- The rate limiter and rate cache are per server instance. A multi-region deployment would move them to a shared store.
+- Handwritten receipts work only as well as the model reads them.
+
+## Built with
+
+- **Models:** Google Gemini (primary, via the REST API) and Anthropic Claude (optional fallback, via the Messages API). Model names are configurable.
+- **APIs:** [Frankfurter](https://frankfurter.dev) for dated exchange rates.
+- **Libraries:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, zod, Motion, idb-keyval, jsPDF with jspdf-autotable, lucide-react, Fontsource (Bricolage Grotesque, Instrument Sans), Vitest.
+- **AI coding assistance:** this project was written during the hackathon window with the help of an AI coding assistant (Claude), as the rules allow with disclosure. No starter template was used.
+
+## License
+
+MIT

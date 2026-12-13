@@ -67,7 +67,7 @@ export function AskPanel({ store, onOpen }: { store: Store; onOpen: (id: string)
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-panel/90 p-5" aria-labelledby="ask-h">
+    <section className="rounded-2xl border border-line glass p-5" aria-labelledby="ask-h">
       <h2 id="ask-h" className="font-display text-xl font-semibold">Ask about this report</h2>
       <p className="mt-1 text-sm text-muted">The model turns your question into a query. Code runs it, so every figure links to the receipts it came from.</p>
 

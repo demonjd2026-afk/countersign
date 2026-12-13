@@ -9,6 +9,8 @@ import { CURRENCIES, formatMinor } from "@/lib/money";
 import { useStore } from "@/lib/store";
 import { AskPanel } from "./AskPanel";
 import { Seal } from "./bits";
+import { ProofDemo } from "./ProofDemo";
+import { ThemeToggle } from "./ThemeToggle";
 import { Insights } from "./Insights";
 import { Inspector } from "./Inspector";
 
@@ -42,6 +44,7 @@ export function Workbench() {
   const [dragging, setDragging] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [loadingSamples, setLoadingSamples] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const inspector = useRef<HTMLDivElement>(null);
 
@@ -50,6 +53,7 @@ export function Workbench() {
   }, [store]);
 
   const loadSamples = useCallback(async () => {
+    setLoadingSamples(true);
     try {
       const files = await Promise.all(SAMPLES.map(async (name) => {
         const res = await fetch(`/samples/${name}`);
@@ -61,6 +65,7 @@ export function Workbench() {
     } catch {
       setNotices(["The sample receipts could not be loaded. Check your connection and try again."]);
     }
+    setLoadingSamples(false);
   }, [add]);
 
   const open = useCallback((id: string) => {
@@ -104,8 +109,12 @@ export function Workbench() {
       onDrop={(e) => { e.preventDefault(); setDragging(false); void add([...e.dataTransfer.files]); }}
     >
       <header className="flex flex-wrap items-center justify-between gap-4 py-6">
-        <p className="flex items-center gap-2 font-display text-xl font-bold tracking-tight"><ShieldCheck className="text-seal" size={22} aria-hidden /> Countersign</p>
-        <div className="flex items-center gap-3 text-sm">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex items-center gap-2 font-display text-xl font-bold tracking-tight"><ShieldCheck className="text-seal" size={22} aria-hidden /> Countersign</span>
+          <span className="rounded-full border border-seal/50 bg-seal/10 px-2.5 py-0.5 text-xs font-medium text-seal">Zero-guess expense reports</span>
+        </p>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <ThemeToggle />
           <label className="flex items-center gap-2">Report in
             <select value={currency} onChange={(e) => store.setSettings({ ...settings, reportCurrency: e.target.value })} className="rounded-lg border border-line bg-well px-2 py-1.5">
               {Object.entries(CURRENCIES).map(([code, info]) => <option key={code} value={code}>{code}, {info.name}</option>)}
@@ -125,11 +134,22 @@ export function Workbench() {
       <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
 
       {empty ? (
-        <main className="grid items-center gap-10 pt-6 lg:grid-cols-[1.1fr_1fr] lg:pt-14">
+        <main className="grid items-center gap-10 pt-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12">
           <div>
-            <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-7xl">The AI reads the receipt. Code signs off on every number.</h1>
+            <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl xl:text-7xl">The AI reads the receipt. <span className="glow-text">Code signs off on every number.</span></h1>
             <p className="mt-6 max-w-xl text-lg text-muted">Drop a pile of receipts in any language or currency. You get an expense report where each amount is checked against the printed text, converted at that day's real exchange rate, and added up exactly.</p>
-            <ul className="mt-8 max-w-xl space-y-3 text-sm">
+            <div className={`mt-8 max-w-xl rounded-2xl border-2 border-dashed p-5 transition-colors ${dragging ? "border-seal bg-seal/10" : "border-line"}`}>
+              <div className="flex flex-wrap items-center gap-3">
+                <button onClick={() => input.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-seal px-5 py-2.5 font-semibold text-ink"><FileUp size={18} /> Choose receipts</button>
+                <button onClick={() => void loadSamples()} disabled={loadingSamples} className="rounded-xl border border-line px-5 py-2.5 font-semibold hover:border-seal disabled:opacity-50">{loadingSamples ? "Loading samples…" : "Try 7 sample receipts"}</button>
+              </div>
+              <p className="mt-3 text-sm text-muted">Or drop photos, screenshots and PDFs anywhere on this page (up to 4 MB each), or paste a screenshot. The samples are fabricated: four countries, one PDF, one blurry photo, one duplicate and one that does not add up.</p>
+            </div>
+            {notices.length > 0 && <ul className="mt-4 max-w-xl space-y-1 rounded-xl border border-amber/40 bg-amber/10 px-4 py-3 text-sm" role="status">{notices.map((n) => <li key={n}>{n}</li>)}</ul>}
+          </div>
+          <div className="space-y-6">
+            <ProofDemo />
+            <ul className="space-y-3 text-sm">
               {[
                 "Blurry or cropped? The field is left empty and flagged, never guessed.",
                 "Same receipt twice? Caught by file, by picture and by purchase.",
@@ -137,24 +157,14 @@ export function Workbench() {
               ].map((line) => <li key={line} className="flex gap-3"><Check size={18} className="mt-0.5 shrink-0 text-seal" aria-hidden />{line}</li>)}
             </ul>
           </div>
-          <div className={`rounded-3xl border-2 border-dashed p-8 text-center transition-colors ${dragging ? "border-seal bg-seal/10" : "border-line bg-panel/70"}`}>
-            <FileUp size={36} className="mx-auto text-iris" aria-hidden />
-            <p className="mt-4 font-display text-2xl font-semibold">Drop receipts here</p>
-            <p className="mt-1 text-sm text-muted">Photos, screenshots or PDFs, up to 4 MB each. You can also paste a screenshot.</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button onClick={() => input.current?.click()} className="rounded-xl bg-seal px-5 py-2.5 font-semibold text-ink">Choose files</button>
-              <button onClick={() => void loadSamples()} className="rounded-xl border border-line px-5 py-2.5 font-semibold hover:border-seal">Try 7 sample receipts</button>
-            </div>
-            <p className="mt-6 text-xs text-muted">Samples are fabricated: four countries, one PDF, one blurry photo, one duplicate and one that does not add up.</p>
-          </div>
         </main>
       ) : (
         <main className="space-y-6">
-          <section className="grid items-center gap-6 rounded-2xl border border-line bg-panel/90 p-5 md:grid-cols-[auto_1fr_auto]" aria-label="Report total">
+          <section className="hud grid items-center gap-6 rounded-2xl border border-line glass p-5 md:grid-cols-[auto_1fr_auto]" aria-label="Report total">
             <Seal done={ledger.counted} total={done.length} />
             <div>
               <p className="text-sm text-muted">Report total, {ledger.counted} of {receipts.length} receipts counted</p>
-              <p className="num font-display text-5xl font-extrabold tracking-tight sm:text-6xl">{formatMinor(ledger.totalMinor, currency, false)} <span className="text-2xl font-semibold text-muted">{currency}</span></p>
+              <p className="num font-display text-5xl font-extrabold tracking-tight sm:text-6xl"><span className="glow-text">{formatMinor(ledger.totalMinor, currency, false)}</span> <span className="text-2xl font-semibold text-muted">{currency}</span></p>
               <p className="mt-1 text-sm text-muted">
                 Includes tax of <span className="num text-paper">{formatMinor(ledger.taxMinor, currency)}</span>.
                 {ledger.needsAttention > 0 ? <> <span className="text-amber">{ledger.needsAttention} need your attention.</span></> : done.length > 0 && !working ? " Every receipt passed its checks." : null}
@@ -175,7 +185,7 @@ export function Workbench() {
             </ul>
           )}
 
-          <section className="overflow-hidden rounded-2xl border border-line bg-panel/90" aria-label="Receipts">
+          <section className="overflow-hidden rounded-2xl border border-line glass" aria-label="Receipts">
             <div className="hidden grid-cols-[1.5rem_minmax(0,2.2fr)_6.5rem_minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] gap-4 border-b border-line px-5 py-3 text-xs text-muted md:grid">
               <span /><span>Merchant</span><span>Date</span><span>Category</span><span className="text-right">As printed</span><span className="text-right">In {currency}</span>
             </div>

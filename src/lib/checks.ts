@@ -193,6 +193,9 @@ export function countersign(x: Extraction, sharpness: number | null, today: stri
   if (fields.currency.value && !isCurrency(fields.currency.value)) {
     fields.currency = emptyField(`"${fields.currency.value}" is not a currency this app can convert.`);
   }
+  if (fields.tax.value && fields.total.value && Number(fields.tax.value) > Number(fields.total.value)) {
+    fields.tax = emptyField("The tax read was larger than the total, so it was discarded.");
+  }
   fields.category.reasons = fields.category.value ? ["Chosen by the model from the merchant and items."] : fields.category.reasons;
   fields.merchant.reasons = fields.merchant.value ? ["Read from the receipt header."] : fields.merchant.reasons;
 

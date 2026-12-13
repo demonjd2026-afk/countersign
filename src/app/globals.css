@@ -2,37 +2,141 @@
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/instrument-sans";
 
-@theme {
-  --color-ink: #0d1130;
-  --color-well: #121738;
-  --color-panel: #181e4a;
-  --color-raised: #212862;
-  --color-line: #2d3577;
-  --color-paper: #eceafb;
-  --color-muted: #a3a8d6;
-  --color-seal: #6ee7c0;
-  --color-amber: #ffb95c;
-  --color-rose: #ff6b97;
-  --color-iris: #8f8bff;
+/* Two themes, one set of names. Components only ever use the names. */
+:root {
+  --ink: #f3f4fc;
+  --well: #ffffff;
+  --panel: #ffffff;
+  --raised: #e8eafa;
+  --line: #cdd2ef;
+  --paper: #10143a;
+  --muted: #555b8e;
+  --seal: #067a5b;
+  --amber: #a85f00;
+  --rose: #cc2a63;
+  --iris: #4a41e0;
+  --glass-alpha: 74%;
+  --shadow: rgb(40 44 110 / 0.22);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --ink: #0a0d28;
+  --well: #10143a;
+  --panel: #171c49;
+  --raised: #222964;
+  --line: #2f3780;
+  --paper: #eceafb;
+  --muted: #a3a8d6;
+  --seal: #6ee7c0;
+  --amber: #ffb95c;
+  --rose: #ff6b97;
+  --iris: #948fff;
+  --glass-alpha: 62%;
+  --shadow: rgb(0 0 0 / 0.65);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-well: var(--well);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-paper: var(--paper);
+  --color-muted: var(--muted);
+  --color-seal: var(--seal);
+  --color-amber: var(--amber);
+  --color-rose: var(--rose);
+  --color-iris: var(--iris);
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
-  background: var(--color-ink);
-  color: var(--color-paper);
-  color-scheme: dark;
+  background: var(--ink);
+  color: var(--paper);
 }
 
 body {
   font-family: var(--font-sans);
   min-height: 100dvh;
-  /* A ledger sheet: faint ruled lines, the way columnar paper is printed. */
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* The backdrop: a ruled ledger sheet under slow-moving light. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
-    radial-gradient(1200px 600px at 85% -10%, rgb(143 139 255 / 0.16), transparent 60%),
-    repeating-linear-gradient(to bottom, transparent 0 39px, rgb(45 53 119 / 0.28) 39px 40px),
-    var(--color-ink);
-  background-attachment: fixed;
+    linear-gradient(to right, color-mix(in oklab, var(--line) 34%, transparent) 1px, transparent 1px) 0 0 / 80px 100%,
+    repeating-linear-gradient(to bottom, transparent 0 39px, color-mix(in oklab, var(--line) 34%, transparent) 39px 40px),
+    var(--ink);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 40%, transparent 100%);
+}
+.backdrop::before,
+.backdrop::after {
+  content: "";
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.34;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.backdrop::before {
+  background: var(--iris);
+  top: -22vmax;
+  right: -12vmax;
+}
+.backdrop::after {
+  background: var(--seal);
+  bottom: -30vmax;
+  left: -18vmax;
+  opacity: 0.2;
+  animation-duration: 34s;
+  animation-direction: alternate-reverse;
+}
+@keyframes drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-9vmax, 7vmax, 0) scale(1.18); }
+}
+
+/* Frosted instrument glass. */
+.glass {
+  background: color-mix(in oklab, var(--panel) var(--glass-alpha), transparent);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #fff 14%, transparent),
+    0 30px 60px -34px var(--shadow);
+}
+
+/* Corner brackets, as on a viewfinder: this panel is the reading that matters. */
+.hud {
+  position: relative;
+}
+.hud::before,
+.hud::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--seal);
+  pointer-events: none;
+}
+.hud::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: 16px; }
+.hud::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: 16px; }
+
+.glow-text {
+  background: linear-gradient(100deg, var(--paper) 20%, var(--iris) 70%, var(--seal));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .num {
@@ -40,17 +144,13 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-seal);
+  outline: 2px solid var(--seal);
   outline-offset: 2px;
   border-radius: 6px;
 }
 
-input,
-select,
-button,
-textarea {
-  font: inherit;
-}
+input, select, button, textarea { font: inherit; }
+select option { background: var(--well); color: var(--paper); }
 
 @keyframes stamp {
   0% { transform: scale(1.7) rotate(-18deg); opacity: 0; }
@@ -65,7 +165,30 @@ textarea {
 }
 .scan { animation: scan 1.4s linear infinite; }
 
+/* Hero demonstration: one receipt being read, checked, converted and sealed, on a 10 s loop. */
+@keyframes beam {
+  0% { top: 0; opacity: 0; }
+  6% { opacity: 1; }
+  30% { top: calc(100% - 3px); opacity: 1; }
+  36%, 100% { top: calc(100% - 3px); opacity: 0; }
+}
+.beam { animation: beam 10s ease-in-out infinite; }
+@keyframes step-in {
+  0%, 8% { opacity: 0; transform: translateX(14px); }
+  13%, 90% { opacity: 1; transform: none; }
+  96%, 100% { opacity: 0; transform: none; }
+}
+.step { animation: step-in 10s ease-out infinite both; animation-delay: calc(var(--i) * 1.15s); }
+@keyframes seal-in {
+  0%, 62% { opacity: 0; transform: scale(1.8) rotate(-20deg); }
+  68% { opacity: 1; transform: scale(0.94) rotate(-9deg); }
+  71%, 94% { opacity: 1; transform: scale(1) rotate(-9deg); }
+  100% { opacity: 0; transform: scale(1) rotate(-9deg); }
+}
+.seal-in { animation: seal-in 10s ease-out infinite both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .stamp, .scan { animation: none; }
+  .stamp, .scan, .beam, .step, .seal-in, .backdrop::before, .backdrop::after { animation: none; }
+  .beam { display: none; }
   * { transition-duration: 0.01ms !important; }
 }
