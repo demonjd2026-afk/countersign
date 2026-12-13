@@ -242,7 +242,9 @@ export function checkArithmetic(fields: Fields, lineItems: LineItem[]): Arithmet
   const tax = fields.tax.value ? (toMinor(fields.tax.value, currency) ?? 0n) : 0n;
   // Receipts print tax either inside the line prices or on top of them; both are legitimate.
   const matches = sum === total || sum + tax === total;
-  const diff = total - sum;
+  // Report the gap under whichever reading (tax inside or on top) comes closest.
+  const abs = (v: bigint) => (v < 0n ? -v : v);
+  const diff = abs(total - sum - tax) < abs(total - sum) ? total - sum - tax : total - sum;
   const difference = minorToDecimal(diff, currency);
   return {
     matches,

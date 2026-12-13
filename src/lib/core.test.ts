@@ -177,7 +177,7 @@ describe("ledger", () => {
   it("flags totals that do not match their line items", () => {
     const r = receipt(extraction({ total: read("700.00", "700.00") }));
     const ledger = deriveLedger([r], {}, settings, TODAY);
-    expect(ledger.rows[0]!.flags.find((f) => f.code === "mismatch")?.message).toContain("60.00");
+    expect(ledger.rows[0]!.flags.find((f) => f.code === "mismatch")?.message).toContain("29.52");
   });
 
   it("applies spending policy", () => {
@@ -243,5 +243,22 @@ describe("query plans", () => {
     const no = runPlan(plan({ answerable: false, reason: "Receipts do not record who approved them." }), rows(), "INR");
     expect(no.answerable).toBe(false);
     expect(no.headline).toBeNull();
+  });
+});
+
+describe("review edge cases", () => {
+  it("reports a mismatch against the closest reading of tax", () => {
+    const r = receipt(extraction({ total: read("1097.50", "1,097.50"), tax: read("47.50", "47.50"), line_items: [{ description: "a", amount: "950.00", restricted: null }] }));
+    const flag = deriveLedger([r], {}, settings, TODAY).rows[0]!.flags.find((f) => f.code === "mismatch");
+    expect(flag?.message).toContain("100.00");
+  });
+  it("an unreadable receipt is one flag, and counts once the user types it in", () => {
+    const r = receipt(extraction({ legibility: "unreadable" }));
+    expect(deriveLedger([r], {}, settings, TODAY).rows[0]!.flags).toHaveLength(1);
+    const user = (value: string) => ({ value, raw: null, confidence: 1, source: "user" as const, reasons: [] });
+    const typed = { ...r, fields: { ...r.fields!, merchant: user("City Cab"), date: user("2026-12-11"), total: user("937.00"), currency: user("INR") } };
+    const row = deriveLedger([typed], {}, settings, TODAY).rows[0]!;
+    expect(row.counted).toBe(true);
+    expect(row.convertedMinor).toBe(93700n);
   });
 });

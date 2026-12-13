@@ -67,7 +67,7 @@ export function deriveLedger(receipts: Receipt[], rates: RateBook, settings: Set
 
     if (!receipt.isReceipt) {
       flags.push({ code: "not_receipt", severity: "block", message: "This file does not look like a receipt or invoice." });
-    } else if (receipt.legibility === "unreadable") {
+    } else if (receipt.legibility === "unreadable" && !(["merchant", "date", "total", "currency"] as const).every((k) => f[k].source === "user" && f[k].value)) {
       flags.push({ code: "unreadable", severity: "block", message: "Unreadable. Nothing was guessed; retake the photo or type the fields in." });
     } else if (receipt.legibility === "partial") {
       flags.push({ code: "blurry", severity: "warn", message: "Only partly readable (blurry or cropped). Check every field against the image." });
@@ -75,8 +75,11 @@ export function deriveLedger(receipts: Receipt[], rates: RateBook, settings: Set
       flags.push({ code: "blurry", severity: "warn", message: "The photo is out of focus. Check every field against the image." });
     }
 
+    const readable = receipt.isReceipt && receipt.legibility !== "unreadable";
     for (const key of ["merchant", "date", "total", "currency"] as const) {
-      if (!f[key].value) flags.push({ code: "missing", severity: "block", field: key, message: `Missing ${key}. Fill it in to count this receipt.` });
+      // An unreadable receipt already says so once; listing each empty field adds nothing.
+      const typedIn = Object.values(f).some((field) => field.source === "user");
+      if (!f[key].value && (readable || typedIn)) flags.push({ code: "missing", severity: "block", field: key, message: `Missing ${key}. Fill it in to count this receipt.` });
     }
     if (f.date.value && f.date.value > today && f.date.source === "ai") {
       flags.push({ code: "date", severity: "warn", field: "date", message: "The date is in the future." });
