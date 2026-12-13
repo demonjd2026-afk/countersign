@@ -132,7 +132,7 @@ export function Workbench() {
         </div>
       </header>
 
-      <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <input ref={input} type="file" multiple accept="image/*,.heic,.heif,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
 
       {empty ? (
         <main className="grid items-center gap-10 pt-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12 2xl:gap-20 2xl:pt-20">

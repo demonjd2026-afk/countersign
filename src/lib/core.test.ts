@@ -262,3 +262,25 @@ describe("review edge cases", () => {
     expect(row.convertedMinor).toBe(93700n);
   });
 });
+
+describe("answers", () => {
+  const filters = { categories: null, merchants: null, date_from: null, date_to: null, currencies: null, min_amount: null, max_amount: null, only_flagged: null };
+  const base: Plan = { answerable: true, reason: null, title: "Q", metric: "sum", group_by: "none", filters };
+
+  it("keeps an undated flagged receipt in attention lists even when a date filter is present", () => {
+    const rs = [receipt(extraction({ legibility: "unreadable" })), receipt(extraction({ total: read("700.00", "700.00") }))];
+    const rows = deriveLedger(rs, {}, settings, TODAY).rows;
+    const a = runPlan({ ...base, metric: "list", filters: { ...filters, only_flagged: true, date_from: "2026-11-01", date_to: "2026-12-31" } }, rows, "INR");
+    expect(a.ids).toHaveLength(2);
+  });
+
+  it("also states a foreign-currency sum as printed, and passes on the planner's note", () => {
+    const r = receipt(extraction({ merchant: read("Bäckerei"), total: read("11.70", "11,70 €"), currency: read("EUR", "€"), tax: read(null), line_items: [] }));
+    const rates: RateBook = { [rateKey("2026-11-14", "EUR", "INR")]: { status: "ok", quote: { rate: "100", rateDate: "2026-11-14", source: "test" } } };
+    const rows = deriveLedger([r], rates, settings, TODAY).rows;
+    const a = runPlan({ ...base, reason: "Ask about December separately." }, rows, "INR");
+    expect(a.headline).toBe("1,170.00 INR");
+    expect(a.detail).toContain("11.70 EUR as printed");
+    expect(a.detail).toContain("Ask about December separately.");
+  });
+});

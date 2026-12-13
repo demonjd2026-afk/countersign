@@ -87,13 +87,26 @@ export async function prepareFile(file: File): Promise<Prepared> {
     if (file.size > MAX_FILE_BYTES) throw new Error("This PDF is larger than 4 MB.");
     return { upload: file, mime: file.type, sha256, dhash: null, sharpness: null };
   }
-  if (!ACCEPTED.includes(file.type)) throw new Error("Only JPG, PNG, WebP and PDF files can be read.");
+  // Any image the browser can decode is accepted (it is re-encoded to JPEG below), so an
+  // iPhone HEIC photo works in Safari and gets a clear message elsewhere.
+  const heic = /heic|heif/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+  if (!file.type.startsWith("image/") && !heic) throw new Error("Only images (JPG, PNG, WebP) and PDF files can be read.");
+  if (file.size > 25 * 1024 * 1024) throw new Error("This image is larger than 25 MB.");
 
   let bitmap: ImageBitmap;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    // Older Safari and Firefox reject the options argument; they apply EXIF rotation by default.
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
   } catch {
-    throw new Error("This image could not be opened. It may be damaged.");
+    throw new Error(
+      heic
+        ? "This browser cannot open HEIC photos. Share the photo as JPG (or take a screenshot of it) and add that."
+        : "This image could not be opened. It may be damaged or in a format this browser cannot read.",
+    );
+  }
+  if (bitmap.width < 80 || bitmap.height < 80) {
+    bitmap.close();
+    throw new Error("This image is too small to be a readable receipt.");
   }
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale));

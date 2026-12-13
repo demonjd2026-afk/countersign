@@ -4,7 +4,7 @@ import { CATEGORIES } from "@/lib/schema";
  * Prompts live in one file so they can be read, reviewed and versioned like code.
  * Bump the version when wording changes; it is recorded with every extraction.
  */
-export const PROMPT_VERSION = "2026-12-13.1";
+export const PROMPT_VERSION = "2026-12-13.2";
 
 export const EXTRACT_SYSTEM = `You transcribe receipts and invoices for an expense report. You are a careful reader, not a guesser.
 
@@ -40,4 +40,6 @@ Rules
 7. only_flagged true when the question is about problems, duplicates or receipts needing attention.
 8. min_amount / max_amount are plain decimals in the report currency, only when the user gives a threshold.
 9. If the ledger cannot answer (who approved it, what was the weather, card numbers, anything not in the columns above), set answerable to false and explain in reason, in the user's language.
-10. title: a short label for the answer, in the same language as the question.`;
+10. title: a short label for the answer, in the same language as the question.
+11. Add a date filter only when the question mentions a time period. Never add one just because you were given the report's date range.
+12. One plan answers one question. If the user asks two separate things, plan the first, keep answerable true, and use reason for one short sentence (in the user's language) saying which part to ask separately. Otherwise reason is null when answerable is true.`;

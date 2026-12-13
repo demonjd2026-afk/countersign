@@ -81,8 +81,10 @@ export function runPlan(plan: Plan, rows: Row[], currency: string): Answer {
     if (fl.categories?.length && !(f.category.value && fl.categories.includes(f.category.value as never))) return false;
     if (fl.merchants?.length && !(f.merchant.value && fl.merchants.some((m) => sameText(m, f.merchant.value!)))) return false;
     if (fl.currencies?.length && !(f.currency.value && fl.currencies.includes(f.currency.value))) return false;
-    if (fl.date_from && !(f.date.value && f.date.value >= fl.date_from)) return false;
-    if (fl.date_to && !(f.date.value && f.date.value <= fl.date_to)) return false;
+    // A flagged receipt with no readable date still belongs in "what needs my attention".
+    const undated = fl.only_flagged === true && !f.date.value;
+    if (fl.date_from && !undated && !(f.date.value && f.date.value >= fl.date_from)) return false;
+    if (fl.date_to && !undated && !(f.date.value && f.date.value <= fl.date_to)) return false;
     if (min !== null && !(row.convertedMinor !== null && row.convertedMinor >= min)) return false;
     if (max !== null && !(row.convertedMinor !== null && row.convertedMinor <= max)) return false;
     return true;
@@ -97,6 +99,15 @@ export function runPlan(plan: Plan, rows: Row[], currency: string): Answer {
 
   const amounts = matched.map((r) => r.convertedMinor ?? 0n);
   const total = amounts.reduce((a, b) => a + b, 0n);
+
+  // When every match was paid in one foreign currency, also give the sum as printed.
+  const paidIn = new Set(matched.map((r) => r.receipt.fields!.currency.value));
+  const only = paidIn.size === 1 ? [...paidIn][0] : null;
+  const asPrinted =
+    only && only !== currency && matched.every((r) => r.originalMinor !== null)
+      ? ` That is ${formatMinor(matched.reduce((a, r) => a + r.originalMinor!, 0n), only)} as printed.`
+      : "";
+  const note = plan.reason ? ` ${plan.reason}` : "";
 
   const buckets = new Map<string, AnswerGroup>();
   if (plan.group_by !== "none") {
@@ -142,7 +153,7 @@ export function runPlan(plan: Plan, rows: Row[], currency: string): Answer {
       break;
     default:
       headline = formatMinor(total, currency);
-      detail = `Added up from ${n} ${noun}.`;
+      detail = `Added up from ${n} ${noun}.${asPrinted}`;
   }
-  return { title: plan.title, headline, detail, groups, ids, answerable: true };
+  return { title: plan.title, headline, detail: detail + note, groups, ids, answerable: true };
 }
