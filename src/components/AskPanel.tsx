@@ -99,7 +99,7 @@ export function AskPanel({ store, onOpen }: { store: Store; onOpen: (id: string)
                       return (
                         <li key={g.key} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm">
                           <span className="truncate">{g.key}</span>
-                          <span className="h-2 rounded-full bg-raised"><span className="block h-2 rounded-full bg-iris" style={{ width: `${Number((g.minor * 100n) / top)}%` }} /></span>
+                          <span className="h-2 rounded-full bg-raised"><span className="block h-2 rounded-full bg-iris" style={{ width: `${Math.min(100, Math.max(0, Number((g.minor * 100n) / top)))}%` }} /></span>
                           <span className="num">{formatMinor(g.minor, currency, false)}</span>
                         </li>
                       );

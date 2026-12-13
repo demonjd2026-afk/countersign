@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-6ee7c0.svg)](LICENSE)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-10143a)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-948fff)
-![Tests](https://img.shields.io/badge/unit%20tests-45%20passing-6ee7c0)
+![Tests](https://img.shields.io/badge/unit%20tests-49%20passing-6ee7c0)
 
 [![Countersign](docs/hero.png)](LIVE_URL_HERE)
 
@@ -29,7 +29,10 @@ Countersign is built around that gap. **The model is treated as a witness, not a
 5. **Problems are flagged**: duplicates, unreadable receipts, missing fields, totals that do not match their line items, and breaches of your own spending rules.
 6. **You review**: the receipt image sits beside the fields, each with a confidence level and the reason for it. Any field can be corrected, and the total updates at once.
 7. **Ask questions** in any language. Every figure in the answer links to the receipts it was computed from.
-8. **Export** a CSV (with the rate, rate date and rate source on every row) or a PDF.
+8. **Split the costs** between people: choose who paid each receipt and see who owes whom, to the last minor unit.
+9. **Export** a CSV (with the rate, rate date and rate source on every row) or a PDF.
+
+Refunds and credit notes are read as negative amounts and reduce the total.
 
 ![Review screen](docs/screenshot.png)
 
@@ -65,7 +68,7 @@ A failed check caps the field's confidence at 55% and says why, in words, next t
 The ledger is **derived state**: [`deriveLedger`](src/lib/ledger.ts) recomputes every flag, conversion and total from the receipts, the fetched rates and the settings. Editing a field cannot leave a stale total anywhere, because no total is stored.
 
 ```
-src/lib/        pure, unit-tested logic: money, checks, duplicates, ledger, policy, query, export
+src/lib/        pure, unit-tested logic: money, checks, duplicates, ledger, policy, query, split, export
 src/server/     model client with provider fallback, prompts, request guards
 src/app/api/    extract, ask, rates, health
 src/components/ the workbench UI
@@ -117,7 +120,7 @@ npm run dev                    # http://localhost:3000
 | `LLM_ORDER` | no | Provider order, default `claude,gemini` |
 
 ```bash
-npm test          # 45 unit tests over the money, check, duplicate, ledger and query logic
+npm test          # 49 unit tests over the money, check, duplicate, ledger and query logic
 npm run typecheck
 npm run eval      # field accuracy on the samples, against a running app and a real key
 ```
@@ -140,7 +143,7 @@ To work on the UI without a key or a network, `node scripts/mock-upstream.mjs` s
 
 - Confidence and legibility ultimately start from the model's own judgement; the code checks catch digit, date and arithmetic errors but cannot catch a merchant name read wrongly with high confidence. That is why the image is always shown beside the fields.
 - Rates are daily reference rates, not the rate a card issuer charged.
-- Refunds and negative totals are not supported; such a total is left empty for the user to enter.
+- Receiving receipts by email or chatbot is not built; receipts are added by upload, drag and drop, or paste.
 - The rate limiter and rate cache are per server instance. A multi-region deployment would move them to a shared store.
 - Handwritten receipts work only as well as the model reads them.
 

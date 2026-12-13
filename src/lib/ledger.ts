@@ -43,6 +43,8 @@ export interface Ledger {
 export interface Settings {
   reportCurrency: string;
   policy: Policy;
+  /** People sharing the costs. Fewer than two means the report is not being split. */
+  people?: string[];
 }
 
 export function deriveLedger(receipts: Receipt[], rates: RateBook, settings: Settings, today: string): Ledger {

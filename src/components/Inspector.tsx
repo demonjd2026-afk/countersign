@@ -4,7 +4,7 @@ import { Cpu, Eye, RefreshCw, Ruler, Sigma, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { isRealDate } from "@/lib/checks";
 import type { Row } from "@/lib/ledger";
-import { CURRENCIES, formatMinor, parseDecimal } from "@/lib/money";
+import { CURRENCIES, formatMinor, isAmount } from "@/lib/money";
 import { CATEGORIES, type FieldKey, type TraceStep } from "@/lib/schema";
 import type { Store } from "@/lib/store";
 import { Confidence, FlagLine } from "./bits";
@@ -19,7 +19,7 @@ function validate(key: FieldKey, raw: string, today: string): string | null {
   if (key === "date" && !isRealDate(v)) return "Use a real date as YYYY-MM-DD.";
   if (key === "date" && v > today) return "A receipt cannot be dated in the future.";
   if (key === "date" && v < "1999-01-04") return "Exchange rates start in 1999; use a later date.";
-  if ((key === "total" || key === "tax") && !parseDecimal(v)) return "Use a plain number such as 1234.50.";
+  if ((key === "total" || key === "tax") && !isAmount(v)) return "Use a plain number such as 1234.50 (or -1234.50 for a refund).";
   if (key === "merchant" && v.length > 120) return "Keep it under 120 characters.";
   return null;
 }

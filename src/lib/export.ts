@@ -9,7 +9,9 @@ import type { Ledger, Row } from "./ledger";
 
 /** Spreadsheet apps execute cells starting with = + - @; a leading apostrophe makes them text. */
 export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // A plain negative number (a refund) is data, not a formula, and must stay summable.
+  const formulaLike = /^[=+\-@\t\r]/.test(value) && !/^-\d+(\.\d+)?$/.test(value);
+  const safe = formulaLike ? `'${value}` : value;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
@@ -28,6 +30,7 @@ const HEADER = [
   "Counted in total",
   "Flags",
   "Corrected by hand",
+  "Paid by",
   "File",
 ];
 
@@ -50,6 +53,7 @@ export function rowCells(row: Row, reportCurrency: string): string[] {
     row.counted ? "yes" : "no",
     row.flags.map((fl) => fl.message).join(" | "),
     edited.join(" "),
+    row.receipt.paidBy ?? "",
     row.receipt.fileName,
   ];
 }

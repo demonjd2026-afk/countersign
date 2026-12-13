@@ -13,6 +13,7 @@ import { ProofDemo } from "./ProofDemo";
 import { ThemeToggle } from "./ThemeToggle";
 import { Insights } from "./Insights";
 import { Inspector } from "./Inspector";
+import { SplitPanel } from "./SplitPanel";
 
 /** Fabricated receipts shipped with the app so anyone can try it without their own documents. */
 const SAMPLES = ["01-cafe-bengaluru-inr.jpg", "02-baeckerei-berlin-eur.jpg", "03-konbini-tokyo-jpy.jpg", "04-cloud-invoice-usd.pdf", "05-bistro-mismatch-inr.jpg", "06-taxi-blurry.jpg", "07-cafe-bengaluru-duplicate.jpg"];
@@ -219,6 +220,7 @@ export function Workbench() {
           </section>
 
             <Insights store={store} />
+            <div className="@container"><SplitPanel store={store} /></div>
           </div>
 
           <div className="min-w-0 space-y-6">

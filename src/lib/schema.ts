@@ -108,6 +108,8 @@ export interface Receipt {
   model: string | null;
   /** The user has looked at a duplicate warning and wants this receipt counted anyway. */
   keepDuplicate: boolean;
+  /** Who paid, when the report is being split between people. */
+  paidBy?: string | null;
 }
 
 export type FlagCode =

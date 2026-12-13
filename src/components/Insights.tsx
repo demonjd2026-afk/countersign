@@ -28,7 +28,7 @@ function Bars({ title, data, currency, total }: { title: string; data: Array<{ k
           {data.map((d) => (
             <li key={d.key} className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3 text-sm">
               <span className="truncate">{d.key}</span>
-              <span className="h-2.5 rounded-full bg-raised"><span className="block h-2.5 rounded-full bg-iris" style={{ width: `${Math.max(2, Number((d.minor * 100n) / top))}%` }} /></span>
+              <span className="h-2.5 rounded-full bg-raised"><span className="block h-2.5 rounded-full bg-iris" style={{ width: `${Math.min(100, Math.max(2, Number((d.minor * 100n) / top)))}%` }} /></span>
               <span className="num text-right">{formatMinor(d.minor, currency, false)} <span className="text-xs text-muted">{total > 0n ? `${Number((d.minor * 100n) / total)}%` : ""}</span></span>
             </li>
           ))}

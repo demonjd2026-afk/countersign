@@ -284,3 +284,52 @@ describe("answers", () => {
     expect(a.detail).toContain("Ask about December separately.");
   });
 });
+
+describe("refunds", () => {
+  it("converts and sums negative amounts symmetrically", async () => {
+    const { toMinor, convertMinor, isAmount } = await import("./money");
+    expect(toMinor("-12.50", "EUR")).toBe(-1250n);
+    expect(convertMinor(-1999n, "EUR", "104.13", "INR")).toBe(-208156n);
+    expect(isAmount("-12.50")).toBe(true);
+    expect(isAmount("--1")).toBe(false);
+    expect(isAmount("-")).toBe(false);
+  });
+  it("counts a refund as a negative row and keeps the CSV cell numeric", () => {
+    const buy = receipt(extraction());
+    const refund = receipt(extraction({ merchant: read("Returns Desk"), total: read("-140.00", "-140.00"), tax: read(null), line_items: [], date: read("2026-11-16", "16/11/2026") }));
+    expect(refund.fields!.total.value).toBe("-140.00");
+    const ledger = deriveLedger([buy, refund], {}, settings, TODAY);
+    expect(ledger.totalMinor).toBe(50000n);
+    expect(csvCell("-140.00")).toBe("-140.00");
+    expect(csvCell("-1+cmd")).toBe("'-1+cmd");
+    expect(toCsv(ledger, "INR")).toContain("TOTAL,500.00,INR");
+  });
+});
+
+describe("splitting costs", () => {
+  it("cleans the people list", async () => {
+    const { cleanPeople } = await import("./split");
+    expect(cleanPeople(" Asha, ravi ,asha,, Meera  K ")).toEqual(["Asha", "ravi", "Meera K"]);
+  });
+  it("shares add back up and transfers settle every balance", async () => {
+    const { settle } = await import("./split");
+    const people = ["Asha", "Ravi", "Meera"];
+    const rs = [
+      receipt(extraction({ total: read("100.00", "100.00"), line_items: [], merchant: read("A") }), { paidBy: "Asha" }),
+      receipt(extraction({ total: read("50.01", "50.01"), line_items: [], merchant: read("B"), date: read("2026-11-15", "15/11/2026") }), { paidBy: "Ravi" }),
+      receipt(extraction({ total: read("20.00", "20.00"), line_items: [], merchant: read("C"), date: read("2026-11-16", "16/11/2026") })),
+    ];
+    const s = settle(deriveLedger(rs, {}, settings, TODAY).rows, people);
+    expect(s.unassigned).toBe(1);
+    expect(s.splitMinor).toBe(15001n);
+    expect(people.reduce((sum, p) => sum + s.share[p]!, 0n)).toBe(15001n);
+    expect(people.reduce((sum, p) => sum + s.balance[p]!, 0n)).toBe(0n);
+    const after = { ...s.balance };
+    for (const t of s.transfers) {
+      after[t.from] = after[t.from]! + t.minor;
+      after[t.to] = after[t.to]! - t.minor;
+    }
+    expect(Object.values(after).every((v) => v === 0n)).toBe(true);
+    expect(s.transfers.every((t) => t.to === "Asha" || t.to === "Ravi")).toBe(true);
+  });
+});

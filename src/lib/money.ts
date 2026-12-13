@@ -73,13 +73,21 @@ function divRound(a: bigint, b: bigint): bigint {
   return (a + b / 2n) / b;
 }
 
-/** Decimal string → minor units of a currency. Extra decimals round half-up. */
+/** True for a plain decimal with an optional leading minus ("-12.50" is a refund or a discount line). */
+export function isAmount(input: string): boolean {
+  const t = input.trim();
+  return parseDecimal(t.startsWith("-") ? t.slice(1) : t) !== null;
+}
+
+/** Decimal string → minor units of a currency. Extra decimals round half-up (away from zero for refunds). */
 export function toMinor(input: string, currency: string): bigint | null {
-  const d = parseDecimal(input);
+  const t = input.trim();
+  const negative = t.startsWith("-");
+  const d = parseDecimal(negative ? t.slice(1) : t);
   if (!d) return null;
   const exp = expOf(currency);
-  if (d.scale <= exp) return d.int * 10n ** BigInt(exp - d.scale);
-  return divRound(d.int, 10n ** BigInt(d.scale - exp));
+  const minor = d.scale <= exp ? d.int * 10n ** BigInt(exp - d.scale) : divRound(d.int, 10n ** BigInt(d.scale - exp));
+  return negative ? -minor : minor;
 }
 
 /** Minor units → plain decimal string ("123450" INR → "1234.50"). */
@@ -108,9 +116,11 @@ export function formatMinor(minor: bigint, currency: string, withCode = true): s
 export function convertMinor(amount: bigint, from: string, rate: string, to: string): bigint | null {
   const r = parseDecimal(rate);
   if (!r || r.int === 0n) return null;
-  const numerator = amount * r.int * 10n ** BigInt(expOf(to));
+  const negative = amount < 0n;
+  const numerator = (negative ? -amount : amount) * r.int * 10n ** BigInt(expOf(to));
   const denominator = 10n ** BigInt(expOf(from)) * 10n ** BigInt(r.scale);
-  return divRound(numerator, denominator);
+  const converted = divRound(numerator, denominator);
+  return negative ? -converted : converted;
 }
 
 export const sumMinor = (values: Iterable<bigint>): bigint => {

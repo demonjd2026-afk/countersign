@@ -307,6 +307,7 @@ export function useStore() {
     remove,
     clearAll,
     retryRates,
+    setPayer: (id: string, paidBy: string | null) => dispatch({ type: "patch", id, patch: { paidBy } }),
     keepDuplicate: (id: string, keep: boolean) => dispatch({ type: "patch", id, patch: { keepDuplicate: keep } }),
     setSettings: (settings: Settings) => dispatch({ type: "settings", settings }),
   };

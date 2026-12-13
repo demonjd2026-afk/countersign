@@ -4,7 +4,7 @@ import { CATEGORIES } from "@/lib/schema";
  * Prompts live in one file so they can be read, reviewed and versioned like code.
  * Bump the version when wording changes; it is recorded with every extraction.
  */
-export const PROMPT_VERSION = "2026-12-13.2";
+export const PROMPT_VERSION = "2026-12-13.3";
 
 export const EXTRACT_SYSTEM = `You transcribe receipts and invoices for an expense report. You are a careful reader, not a guesser.
 
@@ -22,7 +22,8 @@ Rules
 9. confidence is your honest probability (0 to 1) that the value is exactly right. Blur, glare, cropping, handwriting or faded ink must lower it.
 10. legibility: "clear" if all key fields are readable, "partial" if some are blurred or cropped, "unreadable" if you cannot reliably read the total and merchant. is_receipt is false when the file is not a receipt, invoice or order confirmation.
 11. notes: one short sentence, in English, only if something needs a human's attention (cropped edge, handwritten correction, multiple totals). Otherwise null.
-12. Never do arithmetic to fill a gap. Never convert currencies.`;
+12. Never do arithmetic to fill a gap. Never convert currencies.
+13. Refunds, returns and credit notes: give total (and tax) as negative decimals ("-12.50"); raw stays exactly as printed. A discount line item is a negative line amount.`;
 
 export const EXTRACT_USER = "Transcribe this receipt into the required structure.";
 

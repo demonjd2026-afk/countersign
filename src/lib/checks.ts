@@ -1,4 +1,4 @@
-import { isCurrency, minorToDecimal, parseDecimal, toMinor } from "./money";
+import { isAmount, isCurrency, minorToDecimal, parseDecimal, toMinor } from "./money";
 import type { Extraction, Field, Fields, LineItem, TraceStep } from "./schema";
 
 /**
@@ -48,7 +48,9 @@ const sameNumber = (a: string, b: string): boolean => {
 /** True when the amount equals a number actually printed in `raw`, under any separator convention. */
 export function amountIsGrounded(value: string, raw: string | null): boolean {
   if (!raw) return false;
-  return printedReadings(raw).some((reading) => sameNumber(reading, value));
+  // The sign is checked by the reader, not here: refunds are printed as "-12.50", "(12.50)" or "12.50 CR".
+  const magnitude = value.trim().replace(/^-/, "");
+  return printedReadings(raw).some((reading) => sameNumber(reading, magnitude));
 }
 
 const MONTHS = [
@@ -165,7 +167,7 @@ export function countersign(x: Extraction, sharpness: number | null, today: stri
     total: settle(
       x.total,
       (v) => {
-        if (!parseDecimal(v)) return "The total is not a plain number.";
+        if (!isAmount(v)) return "The total is not a plain number.";
         return amountIsGrounded(v, x.total.raw) ? null : "The total's digits do not match the printed text.";
       },
       quality,
@@ -178,7 +180,7 @@ export function countersign(x: Extraction, sharpness: number | null, today: stri
     tax: settle(
       x.tax,
       (v) => {
-        if (!parseDecimal(v)) return "The tax is not a plain number.";
+        if (!isAmount(v)) return "The tax is not a plain number.";
         return amountIsGrounded(v, x.tax.raw) ? null : "The tax digits do not match the printed text.";
       },
       quality,
@@ -187,14 +189,17 @@ export function countersign(x: Extraction, sharpness: number | null, today: stri
   };
 
   // A value that is not usable as data is removed, not carried forward with a warning.
-  if (fields.total.value && !parseDecimal(fields.total.value)) fields.total = emptyField("The total was not a plain number.");
-  if (fields.tax.value && !parseDecimal(fields.tax.value)) fields.tax = emptyField("The tax was not a plain number.");
+  if (fields.total.value && !isAmount(fields.total.value)) fields.total = emptyField("The total was not a plain number.");
+  if (fields.tax.value && !isAmount(fields.tax.value)) fields.tax = emptyField("The tax was not a plain number.");
   if (fields.date.value && !isRealDate(fields.date.value)) fields.date = emptyField("The date was not a real calendar date.");
   if (fields.currency.value && !isCurrency(fields.currency.value)) {
     fields.currency = emptyField(`"${fields.currency.value}" is not a currency this app can convert.`);
   }
-  if (fields.tax.value && fields.total.value && Number(fields.tax.value) > Number(fields.total.value)) {
+  if (fields.tax.value && fields.total.value && Math.abs(Number(fields.tax.value)) > Math.abs(Number(fields.total.value))) {
     fields.tax = emptyField("The tax read was larger than the total, so it was discarded.");
+  }
+  if (fields.total.value?.trim().startsWith("-")) {
+    fields.total.reasons.push("Read as a refund or credit, so it counts as a negative amount.");
   }
   fields.category.reasons = fields.category.value ? ["Chosen by the model from the merchant and items."] : fields.category.reasons;
   fields.merchant.reasons = fields.merchant.value ? ["Read from the receipt header."] : fields.merchant.reasons;
@@ -217,7 +222,7 @@ export function countersign(x: Extraction, sharpness: number | null, today: stri
 
   const lineItems = x.line_items.map((li) => ({
     description: li.description,
-    amount: li.amount && parseDecimal(li.amount) ? li.amount : null,
+    amount: li.amount && isAmount(li.amount) ? li.amount : null,
     restricted: li.restricted,
   }));
   const arithmetic = checkArithmetic(fields, lineItems);
